@@ -19,7 +19,7 @@ var __plugin = (() => {
   var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
   var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key !== "symbol" ? key + "" : key, value);
 
-  // ../../../../../../home/esmailelbob/Downloads/Ether/src/theporndb-adult/src/plugin.ts
+  // theporndb/src/plugin.ts
   var plugin_exports = {};
   __export(plugin_exports, {
     handle: () => handle,
@@ -28,7 +28,7 @@ var __plugin = (() => {
     tpdbQueries: () => tpdbQueries
   });
 
-  // ../../../../../../home/esmailelbob/Downloads/Ether/src/theporndb-adult/src/livecams.ts
+  // theporndb/src/livecams.ts
   var KV_CACHE_PREFIX = "livecams:cache:";
   var CACHE_TTL_MS = 6e4;
   var MAX_CACHED_ROOMS_PER_SITE = 80;
@@ -569,7 +569,7 @@ var __plugin = (() => {
     };
   }
 
-  // ../../../../../../home/esmailelbob/Downloads/Ether/src/theporndb-adult/src/hentai.ts
+  // theporndb/src/hentai.ts
   var ANILIST = "https://graphql.anilist.co";
   var PER_PAGE = 50;
   var MAX_EPISODES_PER_TITLE = 26;
@@ -855,7 +855,7 @@ var __plugin = (() => {
     return "";
   }
 
-  // ../../../../../../home/esmailelbob/Downloads/Ether/src/theporndb-adult/src/plugin.ts
+  // theporndb/src/plugin.ts
   var TPDB_BASE = "https://api.theporndb.net";
   var KV_RATELIMIT_UNTIL = "tpdb:ratelimit:until";
   var KV_RATELIMIT_LAST = "tpdb:ratelimit:last";
