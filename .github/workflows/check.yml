@@ -47,3 +47,44 @@ jobs:
         run: |
           cp -r sports-replays "$RUNNER_TEMP/sports-replays"
           ether plugin check "$RUNNER_TEMP/sports-replays"
+
+  theporndb:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest Ether the plugin says it supports (minEther in the catalogue entry), and the newest.
+        ether: [v0.3.29, main]
+    env:
+      ETHER_REF: ${{ matrix.ether }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Sync tests
+        run: deno test -A tests/theporndb/
+      - name: The shipped bundle is the source
+        run: |
+          deno run -A npm:esbuild@0.24.0 theporndb/src/plugin.ts --bundle --format=iife --global-name=__plugin --target=es2020 --outfile="$RUNNER_TEMP/plugin.js"
+          cmp theporndb/dist/plugin.js "$RUNNER_TEMP/plugin.js"
+      - name: Fetch Ether
+        uses: actions/checkout@v4
+        with:
+          repository: braedonsaunders/ether
+          ref: ${{ env.ETHER_REF }}
+          path: .ether
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: .ether/go.mod
+          cache-dependency-path: .ether/go.sum
+      - name: Build the Ether CLI
+        working-directory: .ether
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          CGO_ENABLED=0 go build -o "$RUNNER_TEMP/bin/ether" ./cmd/ether
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Conformance check
+        run: |
+          cp -r theporndb "$RUNNER_TEMP/theporndb"
+          ether plugin check "$RUNNER_TEMP/theporndb"

@@ -1,0 +1,344 @@
+{
+  "groups": [
+    {
+      "id": "account",
+      "title": "$t:group_account",
+      "description": "$t:group_account_desc",
+      "fields": [
+        {
+          "key": "apiKey",
+          "kind": "secret",
+          "secret": true,
+          "label": "$t:api_key",
+          "hint": "$t:api_key_hint",
+          "help": "$t:api_key_hint"
+        }
+      ]
+    },
+    {
+      "id": "sync",
+      "title": "$t:group_sync",
+      "description": "$t:group_sync_desc",
+      "fields": [
+        {
+          "key": "includeScenes",
+          "kind": "bool",
+          "type": "boolean",
+          "label": "$t:include_scenes",
+          "hint": "$t:include_scenes_hint",
+          "help": "$t:include_scenes_hint",
+          "default": true
+        },
+        {
+          "key": "includeMovies",
+          "kind": "bool",
+          "type": "boolean",
+          "label": "$t:include_movies",
+          "hint": "$t:include_movies_hint",
+          "help": "$t:include_movies_hint",
+          "default": true
+        },
+        {
+          "key": "includeJav",
+          "kind": "bool",
+          "type": "boolean",
+          "label": "$t:include_jav",
+          "hint": "$t:include_jav_hint",
+          "help": "$t:include_jav_hint",
+          "default": false
+        },
+        {
+          "key": "includeHentai",
+          "kind": "bool",
+          "label": "$t:include_hentai",
+          "hint": "$t:include_hentai_hint",
+          "help": "$t:include_hentai_hint",
+          "type": "boolean",
+          "default": false
+        },
+        {
+          "key": "hentaiTitles",
+          "kind": "number",
+          "label": "$t:hentai_titles",
+          "hint": "$t:hentai_titles_hint",
+          "help": "$t:hentai_titles_hint",
+          "default": 300,
+          "min": 50,
+          "max": 3000
+        },
+        {
+          "key": "hentaiOrder",
+          "kind": "select",
+          "label": "$t:hentai_order",
+          "hint": "$t:hentai_order_hint",
+          "help": "$t:hentai_order_hint",
+          "default": "popular",
+          "options": [
+            {
+              "value": "popular",
+              "label": "Most popular"
+            },
+            {
+              "value": "newest",
+              "label": "Newest first"
+            }
+          ]
+        },
+        {
+          "key": "syncMajorNetworks",
+          "kind": "bool",
+          "type": "boolean",
+          "label": "$t:sync_major_networks",
+          "hint": "$t:sync_major_networks_hint",
+          "help": "$t:sync_major_networks_hint",
+          "default": true
+        },
+        {
+          "key": "scenePagesPerNetwork",
+          "kind": "number",
+          "type": "integer",
+          "label": "$t:scene_pages",
+          "hint": "$t:scene_pages_hint",
+          "help": "$t:scene_pages_hint",
+          "default": 5,
+          "min": 1,
+          "max": 99
+        },
+        {
+          "key": "moviePagesPerNetwork",
+          "kind": "number",
+          "type": "integer",
+          "label": "$t:movie_pages",
+          "hint": "$t:movie_pages_hint",
+          "help": "$t:movie_pages_hint",
+          "default": 2,
+          "min": 1,
+          "max": 99
+        },
+        {
+          "key": "extraStudios",
+          "kind": "list",
+          "label": "$t:extra_studios",
+          "hint": "$t:extra_studios_hint",
+          "help": "$t:extra_studios_hint",
+          "placeholder": "Brazzers, Vixen, Deeper",
+          "default": []
+        },
+        {
+          "key": "includeAllStudiosRecent",
+          "kind": "bool",
+          "type": "boolean",
+          "label": "$t:include_all_studios_recent",
+          "hint": "$t:include_all_studios_recent_hint",
+          "help": "$t:include_all_studios_recent_hint",
+          "default": true
+        },
+        {
+          "key": "sceneDays",
+          "kind": "number",
+          "type": "integer",
+          "label": "$t:scene_days",
+          "hint": "$t:scene_days_hint",
+          "help": "$t:scene_days_hint",
+          "default": 30,
+          "min": 1,
+          "max": 3650,
+          "unit": "days"
+        },
+        {
+          "key": "movieDays",
+          "kind": "number",
+          "type": "integer",
+          "label": "$t:movie_days",
+          "hint": "$t:movie_days_hint",
+          "help": "$t:movie_days_hint",
+          "default": 730,
+          "min": 1,
+          "max": 3650,
+          "unit": "days"
+        }
+      ]
+    },
+    {
+      "id": "filters",
+      "title": "$t:group_filters",
+      "description": "$t:group_filters_desc",
+      "fields": [
+        {
+          "key": "straightOnly",
+          "kind": "bool",
+          "type": "boolean",
+          "label": "$t:straight_only",
+          "hint": "$t:straight_only_hint",
+          "help": "$t:straight_only_hint",
+          "default": true
+        },
+        {
+          "key": "excludeCreatorSites",
+          "kind": "bool",
+          "type": "boolean",
+          "label": "$t:exclude_creator_sites",
+          "hint": "$t:exclude_creator_sites_hint",
+          "help": "$t:exclude_creator_sites_hint",
+          "default": true
+        },
+        {
+          "key": "excludeVr",
+          "kind": "bool",
+          "type": "boolean",
+          "label": "$t:exclude_vr",
+          "hint": "$t:exclude_vr_hint",
+          "help": "$t:exclude_vr_hint",
+          "default": true
+        },
+        {
+          "key": "requireArtwork",
+          "kind": "bool",
+          "type": "boolean",
+          "label": "$t:require_artwork",
+          "hint": "$t:require_artwork_hint",
+          "help": "$t:require_artwork_hint",
+          "default": true
+        },
+        {
+          "key": "requirePerformers",
+          "kind": "bool",
+          "type": "boolean",
+          "label": "$t:require_performers",
+          "hint": "$t:require_performers_hint",
+          "help": "$t:require_performers_hint",
+          "default": true
+        },
+        {
+          "key": "excludeUnreleased",
+          "kind": "bool",
+          "type": "boolean",
+          "label": "$t:exclude_unreleased",
+          "hint": "$t:exclude_unreleased_hint",
+          "help": "$t:exclude_unreleased_hint",
+          "default": true
+        },
+        {
+          "key": "minSceneDurationMinutes",
+          "kind": "number",
+          "type": "integer",
+          "label": "$t:min_scene_duration",
+          "hint": "$t:min_scene_duration_hint",
+          "help": "$t:min_scene_duration_hint",
+          "default": 8,
+          "min": 0,
+          "max": 240,
+          "unit": "min"
+        },
+        {
+          "key": "excludeStudios",
+          "kind": "list",
+          "label": "$t:exclude_studios",
+          "hint": "$t:exclude_studios_hint",
+          "help": "$t:exclude_studios_hint",
+          "placeholder": "Studio or network name",
+          "default": []
+        },
+        {
+          "key": "excludeTags",
+          "kind": "list",
+          "label": "$t:exclude_tags",
+          "hint": "$t:exclude_tags_hint",
+          "help": "$t:exclude_tags_hint",
+          "placeholder": "Tag or keyword to skip",
+          "default": []
+        }
+      ]
+    },
+    {
+      "id": "matching",
+      "title": "$t:group_matching",
+      "description": "$t:group_matching_desc",
+      "fields": [
+        {
+          "key": "indexerCategory",
+          "kind": "text",
+          "label": "$t:indexer_category",
+          "hint": "$t:indexer_category_hint",
+          "help": "$t:indexer_category_hint",
+          "default": "adult"
+        },
+        {
+          "key": "hentaiCategory",
+          "kind": "text",
+          "label": "$t:hentai_category",
+          "hint": "$t:hentai_category_hint",
+          "help": "$t:hentai_category_hint",
+          "default": "5070,6000"
+        },
+        {
+          "key": "cachedOnly",
+          "kind": "bool",
+          "type": "boolean",
+          "label": "$t:cached_only",
+          "hint": "$t:cached_only_hint",
+          "help": "$t:cached_only_hint",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "livecams",
+      "title": "$t:group_livecams",
+      "description": "$t:group_livecams_desc",
+      "fields": [
+        {
+          "key": "enableChaturbate",
+          "kind": "bool",
+          "type": "boolean",
+          "label": "$t:cam_enable_chaturbate",
+          "hint": "$t:cam_enable_chaturbate_hint",
+          "help": "$t:cam_enable_chaturbate_hint",
+          "default": true
+        },
+        {
+          "key": "enableCamSoda",
+          "kind": "bool",
+          "type": "boolean",
+          "label": "$t:cam_enable_camsoda",
+          "hint": "$t:cam_enable_camsoda_hint",
+          "help": "$t:cam_enable_camsoda_hint",
+          "default": true
+        },
+        {
+          "key": "camGenderFilter",
+          "kind": "select",
+          "label": "$t:cam_gender_filter",
+          "hint": "$t:cam_gender_filter_hint",
+          "help": "$t:cam_gender_filter_hint",
+          "default": "f",
+          "options": [
+            {
+              "value": "f",
+              "label": "Female"
+            },
+            {
+              "value": "fc",
+              "label": "Female and couples"
+            },
+            {
+              "value": "all",
+              "label": "All categories"
+            }
+          ]
+        },
+        {
+          "key": "camTopLimit",
+          "kind": "number",
+          "type": "integer",
+          "label": "$t:cam_top_limit",
+          "hint": "$t:cam_top_limit_hint",
+          "help": "$t:cam_top_limit_hint",
+          "default": 60,
+          "min": 10,
+          "max": 100
+        }
+      ]
+    }
+  ]
+}

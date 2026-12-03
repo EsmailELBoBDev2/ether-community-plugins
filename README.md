@@ -5,12 +5,14 @@ Content plugins for [Ether](https://github.com/braedonsaunders/ether). Each fold
 | Folder | Plugin id | Version | What it adds |
 | --- | --- | --- | --- |
 | `sports-replays/` | `community.sports-replays` | 0.1.4 | A Sports Replays library: replays of finished events, as leagues, seasons and events. Schedules come from the sportarr.net public metadata service, or from TheSportsDB with the owner's API key. For live games use Ether's built-in Sports plugin. |
+| `theporndb/` | `community.theporndb.adult` | 1.16.3 | An Adult library from ThePornDB (scenes, movies, JAV), optional hentai from AniList, and a Live Cams tab. Needs the owner's own ThePornDB token. |
 | `books/` | `ether.books` | 1.1.3 | Books, Audiobooks and Comics & Manga libraries. Not in the marketplace, see below. |
 | `music/` | `ether.music` | 0.1.16 | A Music library. Not in the marketplace, see below. |
 
 ## Provenance
 
 - **Sports Replays** was written for this repository. MIT. Versions up to 0.1.3 were published as `community.sports` ("Sports"); it was renamed so it does not clash with Ether's own live Sports plugin.
+- **ThePornDB** was written for Ether as a community plugin. MIT.
 - **Books** is a modified build of the existing `ether.books` plugin (MIT, author "Ether"). The changes are listed below. Authorship of the original stays with its author; the id is unchanged so the changes can be reviewed and adopted upstream.
 - **Music** is a modified build of the existing `ether.music` plugin. Its manifest states no licence and no author, and none is added here. It is published only so its upstream author can review the change below. If you are that author and want it removed, open an issue.
 
@@ -23,6 +25,10 @@ Content plugins for [Ether](https://github.com/braedonsaunders/ether). Each fold
 The Books changes (1.0.6 – 1.0.11) were made in `books/dist/plugin.js`, the bundle the runtime loads. `books/src/*.ts` is the original TypeScript and does **not** contain them yet, so rebuilding `dist/` from `src/` would drop them. The same is partly true of Music. Sports Replays has one source file and `dist/plugin.js` is identical to `src/plugin.js`.
 
 ## What changed
+
+### `community.theporndb.adult`
+
+- 1.16.3: when ThePornDB refuses the date-filtered newest-releases listing (HTTP 422), the sync reads the plain newest-first listing and stops at the window's start; if that is refused too, the kind is skipped for the pass, ThePornDB's reason is logged, and the next pass reads those days again. Errors now carry the reason ThePornDB gives. Tests in `tests/theporndb/`.
 
 ### `community.sports-replays`
 
