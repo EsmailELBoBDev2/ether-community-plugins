@@ -355,7 +355,7 @@ function statusPage() {
           kind: "panel",
           title: "$t:page_manage",
           blocks: [
-            { kind: "text", text: "$t:page_sync_hint" },
+            { kind: "text", content: "$t:page_sync_hint" },
             { kind: "widget", widget: "ether.actionButton", props: { label: "$t:page_sync", action: "syncCollections" } },
           ],
         },

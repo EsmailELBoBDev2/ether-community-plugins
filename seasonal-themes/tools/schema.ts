@@ -69,7 +69,7 @@ const strings: Record<string, string> = {
   col_keyword: "Collection keyword",
   col_keyword_hint: "The TMDB keyword the movie and TV collections are built from.",
   col_css: "CSS",
-  col_css_hint: "Style .ether-season::before and ::after; empty keeps the built-in look.",
+  col_css_hint: "Styles the ::before and ::after of the season layer; leave it empty for the built-in look.",
 
   group_custom: "Your own occasions",
   group_custom_desc: "Add days that matter to you, with their own look, greeting and collections.",

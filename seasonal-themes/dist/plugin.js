@@ -363,17 +363,17 @@ var __plugin = (() => {
   var holiday = (id) => ({ holidays: [id] });
   var yearly = (from, to = from) => ({ dates: [{ from, to, yearly: true }] });
   var categories = [
-    { id: "seasons", title: "Seasons and fun days", hint: "New Year, Valentine's, St Patrick's, Carnival, Halloween and Thanksgiving." },
-    { id: "christian", title: "Christian holidays", hint: "Christmas, Easter and Orthodox Easter." },
-    { id: "jewish", title: "Jewish holidays", hint: "Hanukkah, Passover and Rosh Hashanah." },
-    { id: "islamic", title: "Islamic holidays", hint: "Ramadan, Eid al-Fitr and Eid al-Adha." },
-    { id: "asian", title: "Asian festivals", hint: "Lunar New Year, Mid-Autumn, Diwali, Holi and Vesak." },
-    { id: "world", title: "Around the world", hint: "D\xEDa de Muertos and Nowruz." }
+    { id: "seasons", title: "Seasons and fun days", hint: "Fun days through the year, like New Year, Valentine's and Halloween." },
+    { id: "christian", title: "Christian holidays", hint: "Days of the Christian year, like Christmas and Easter." },
+    { id: "jewish", title: "Jewish holidays", hint: "Days of the Jewish year, like Hanukkah, Passover and Rosh Hashanah." },
+    { id: "islamic", title: "Islamic holidays", hint: "Days of the Islamic year: Ramadan and both Eids." },
+    { id: "asian", title: "Asian festivals", hint: "Festivals celebrated across Asia, such as Lunar New Year and Diwali." },
+    { id: "world", title: "Around the world", hint: "Celebrations from other places, such as D\xEDa de Muertos and Nowruz." }
   ];
   var occasions = [
     { id: "new-year", name: "New Year", category: "seasons", when: holiday("new-year"), priority: 30, greeting: "Happy New Year!", keyword: "new year's eve" },
     { id: "valentines", name: "Valentine's Day", category: "seasons", when: holiday("valentines"), priority: 20, greeting: "Happy Valentine's Day!", keyword: "valentine's day" },
-    { id: "st-patricks", name: "St Patrick's Day", category: "seasons", when: yearly("03-15", "03-17"), priority: 20, greeting: "Happy St Patrick's Day!", keyword: "st. patrick's day" },
+    { id: "st-patricks", name: "St Patrick's day", category: "seasons", when: yearly("03-15", "03-17"), priority: 20, greeting: "Happy St Patrick's Day!", keyword: "st. patrick's day" },
     { id: "carnival", name: "Carnival", category: "seasons", when: holiday("carnival"), priority: 20, greeting: "Happy Carnival!", keyword: "carnival" },
     { id: "halloween", name: "Halloween", category: "seasons", when: holiday("halloween"), priority: 10, greeting: "Happy Halloween!", keyword: "halloween" },
     { id: "thanksgiving-us", name: "Thanksgiving (US)", category: "seasons", when: holiday("thanksgiving-us"), priority: 20, greeting: "Happy Thanksgiving!", keyword: "thanksgiving" },
@@ -387,7 +387,7 @@ var __plugin = (() => {
     { id: "ramadan", name: "Ramadan", category: "islamic", when: holiday("ramadan"), priority: 10, greeting: "Ramadan Kareem!", keyword: "ramadan" },
     { id: "eid-al-fitr", name: "Eid al-Fitr", category: "islamic", when: holiday("eid-al-fitr"), priority: 20, greeting: "Eid Mubarak!", keyword: "eid" },
     { id: "eid-al-adha", name: "Eid al-Adha", category: "islamic", when: holiday("eid-al-adha"), priority: 20, greeting: "Eid Mubarak!", keyword: "hajj" },
-    { id: "lunar-new-year", name: "Lunar New Year", category: "asian", when: holiday("lunar-new-year"), priority: 20, greeting: "Happy Lunar New Year!", keyword: "chinese new year" },
+    { id: "lunar-new-year", name: "Lunar new year", category: "asian", when: holiday("lunar-new-year"), priority: 20, greeting: "Happy Lunar New Year!", keyword: "chinese new year" },
     { id: "mid-autumn", name: "Mid-Autumn Festival", category: "asian", when: holiday("mid-autumn"), priority: 20, greeting: "Happy Mid-Autumn Festival!", keyword: "mid-autumn festival" },
     { id: "diwali", name: "Diwali", category: "asian", when: holiday("diwali"), priority: 20, greeting: "Happy Diwali!", keyword: "diwali" },
     { id: "holi", name: "Holi", category: "asian", when: holiday("holi"), priority: 20, greeting: "Happy Holi!", keyword: "holi" },
@@ -694,7 +694,7 @@ var __plugin = (() => {
             kind: "panel",
             title: "$t:page_manage",
             blocks: [
-              { kind: "text", text: "$t:page_sync_hint" },
+              { kind: "text", content: "$t:page_sync_hint" },
               { kind: "widget", widget: "ether.actionButton", props: { label: "$t:page_sync", action: "syncCollections" } }
             ]
           }
