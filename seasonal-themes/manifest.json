@@ -1,0 +1,24 @@
+{
+  "id": "community.october.halloween",
+  "name": "Seasonal Themes",
+  "version": "2.0.0",
+  "description": "Holiday and birthday decorations for Ether, with daily greetings and seasonal movie and TV collections.",
+  "ether": {
+    "protocol": 1,
+    "kind": "extension",
+    "capabilities": ["ui"],
+    "summary": "$t:summary",
+    "author": { "name": "Ether community" },
+    "license": "MIT",
+    "runtime": { "kind": "hosted", "entry": "dist/plugin.js" },
+    "settings": { "$ref": "settings.schema.json" },
+    "permissions": { "collections": "write" },
+    "strings": { "en": "i18n/en.json" },
+    "schedule": [{ "every": "6h", "call": "/ether/job/collections" }],
+    "contributes": {
+      "seasons": { "route": "/ether/seasons" },
+      "commands": [{ "key": "sync", "label": "$t:page_sync", "action": "syncCollections" }],
+      "pages": [{ "key": "status", "label": "$t:page_label", "route": "/ether/view/status" }]
+    }
+  }
+}

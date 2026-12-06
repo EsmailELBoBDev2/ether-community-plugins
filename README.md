@@ -5,6 +5,7 @@ Content plugins for [Ether](https://github.com/braedonsaunders/ether). Each fold
 | Folder | Plugin id | Version | What it adds |
 | --- | --- | --- | --- |
 | `sports-replays/` | `community.sports-replays` | 0.1.4 | A Sports Replays library: replays of finished events, as leagues, seasons and events. Schedules come from the sportarr.net public metadata service, or from TheSportsDB with the owner's API key. For live games use Ether's built-in Sports plugin. |
+| `seasonal-themes/` | `community.october.halloween` | 2.0.0 | Holiday and birthday decorations on the console, the viewer portal and Jellyfin Web, a daily greeting, and a movie and a TV collection per occasion. Formerly October After Dark. Needs the seasons hook proposed upstream. |
 | `theporndb/` | `community.theporndb.adult` | 1.16.3 | An Adult library from ThePornDB (scenes, movies, JAV), optional hentai from AniList, and a Live Cams tab. Needs the owner's own ThePornDB token. |
 | `books/` | `ether.books` | 1.1.3 | Books, Audiobooks and Comics & Manga libraries. Not in the marketplace, see below. |
 | `music/` | `ether.music` | 0.1.16 | A Music library. Not in the marketplace, see below. |
@@ -13,6 +14,7 @@ Content plugins for [Ether](https://github.com/braedonsaunders/ether). Each fold
 
 - **Sports Replays** was written for this repository. MIT. Versions up to 0.1.3 were published as `community.sports` ("Sports"); it was renamed so it does not clash with Ether's own live Sports plugin.
 - **ThePornDB** was written for Ether as a community plugin. MIT.
+- **Seasonal Themes** replaces Ether's October After Dark example under the same id. The code is new. MIT.
 - **Books** is a modified build of the existing `ether.books` plugin (MIT, author "Ether"). The changes are listed below. Authorship of the original stays with its author; the id is unchanged so the changes can be reviewed and adopted upstream.
 - **Music** is a modified build of the existing `ether.music` plugin. Its manifest states no licence and no author, and none is added here. It is published only so its upstream author can review the change below. If you are that author and want it removed, open an issue.
 

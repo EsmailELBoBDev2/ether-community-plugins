@@ -1,0 +1,710 @@
+{
+  "groups": [
+    {
+      "id": "general",
+      "title": "$t:group_general",
+      "description": "$t:group_general_desc",
+      "fields": [
+        {
+          "key": "style",
+          "kind": "select",
+          "label": "$t:style",
+          "hint": "$t:style_hint",
+          "default": "touch",
+          "options": [
+            {
+              "value": "whisper",
+              "label": "$t:style_whisper"
+            },
+            {
+              "value": "touch",
+              "label": "$t:style_touch"
+            },
+            {
+              "value": "celebrate",
+              "label": "$t:style_celebrate"
+            }
+          ]
+        },
+        {
+          "key": "surfaces",
+          "kind": "multiSelect",
+          "label": "$t:surfaces",
+          "hint": "$t:surfaces_hint",
+          "default": [
+            "console",
+            "portal",
+            "jellyfin",
+            "silo"
+          ],
+          "options": [
+            {
+              "value": "console",
+              "label": "$t:surface_console"
+            },
+            {
+              "value": "portal",
+              "label": "$t:surface_portal"
+            },
+            {
+              "value": "jellyfin",
+              "label": "$t:surface_jellyfin"
+            },
+            {
+              "value": "silo",
+              "label": "$t:surface_silo"
+            }
+          ]
+        },
+        {
+          "key": "greetings",
+          "kind": "bool",
+          "label": "$t:greetings",
+          "hint": "$t:greetings_hint",
+          "default": true
+        },
+        {
+          "key": "collections",
+          "kind": "bool",
+          "label": "$t:collections",
+          "hint": "$t:collections_hint",
+          "default": true
+        }
+      ]
+    },
+    {
+      "id": "cat_seasons",
+      "title": "$t:cat_seasons",
+      "description": "$t:cat_seasons_desc",
+      "fields": [
+        {
+          "key": "seasons_on",
+          "kind": "bool",
+          "label": "$t:category_on",
+          "default": true
+        },
+        {
+          "key": "seasons_list",
+          "kind": "multiSelect",
+          "label": "$t:category_list",
+          "hint": "$t:category_list_hint",
+          "default": [
+            "new-year",
+            "valentines",
+            "st-patricks",
+            "carnival",
+            "halloween",
+            "thanksgiving-us",
+            "thanksgiving-ca"
+          ],
+          "options": [
+            {
+              "value": "new-year",
+              "label": "$t:occ_new_year"
+            },
+            {
+              "value": "valentines",
+              "label": "$t:occ_valentines"
+            },
+            {
+              "value": "st-patricks",
+              "label": "$t:occ_st_patricks"
+            },
+            {
+              "value": "carnival",
+              "label": "$t:occ_carnival"
+            },
+            {
+              "value": "halloween",
+              "label": "$t:occ_halloween"
+            },
+            {
+              "value": "thanksgiving-us",
+              "label": "$t:occ_thanksgiving_us"
+            },
+            {
+              "value": "thanksgiving-ca",
+              "label": "$t:occ_thanksgiving_ca"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cat_christian",
+      "title": "$t:cat_christian",
+      "description": "$t:cat_christian_desc",
+      "fields": [
+        {
+          "key": "christian_on",
+          "kind": "bool",
+          "label": "$t:category_on",
+          "default": true
+        },
+        {
+          "key": "christian_list",
+          "kind": "multiSelect",
+          "label": "$t:category_list",
+          "hint": "$t:category_list_hint",
+          "default": [
+            "christmas",
+            "easter",
+            "easter-orthodox"
+          ],
+          "options": [
+            {
+              "value": "christmas",
+              "label": "$t:occ_christmas"
+            },
+            {
+              "value": "easter",
+              "label": "$t:occ_easter"
+            },
+            {
+              "value": "easter-orthodox",
+              "label": "$t:occ_easter_orthodox"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cat_jewish",
+      "title": "$t:cat_jewish",
+      "description": "$t:cat_jewish_desc",
+      "fields": [
+        {
+          "key": "jewish_on",
+          "kind": "bool",
+          "label": "$t:category_on",
+          "default": true
+        },
+        {
+          "key": "jewish_list",
+          "kind": "multiSelect",
+          "label": "$t:category_list",
+          "hint": "$t:category_list_hint",
+          "default": [
+            "hanukkah",
+            "passover",
+            "rosh-hashanah"
+          ],
+          "options": [
+            {
+              "value": "hanukkah",
+              "label": "$t:occ_hanukkah"
+            },
+            {
+              "value": "passover",
+              "label": "$t:occ_passover"
+            },
+            {
+              "value": "rosh-hashanah",
+              "label": "$t:occ_rosh_hashanah"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cat_islamic",
+      "title": "$t:cat_islamic",
+      "description": "$t:cat_islamic_desc",
+      "fields": [
+        {
+          "key": "islamic_on",
+          "kind": "bool",
+          "label": "$t:category_on",
+          "default": true
+        },
+        {
+          "key": "islamic_list",
+          "kind": "multiSelect",
+          "label": "$t:category_list",
+          "hint": "$t:category_list_hint",
+          "default": [
+            "ramadan",
+            "eid-al-fitr",
+            "eid-al-adha"
+          ],
+          "options": [
+            {
+              "value": "ramadan",
+              "label": "$t:occ_ramadan"
+            },
+            {
+              "value": "eid-al-fitr",
+              "label": "$t:occ_eid_al_fitr"
+            },
+            {
+              "value": "eid-al-adha",
+              "label": "$t:occ_eid_al_adha"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cat_asian",
+      "title": "$t:cat_asian",
+      "description": "$t:cat_asian_desc",
+      "fields": [
+        {
+          "key": "asian_on",
+          "kind": "bool",
+          "label": "$t:category_on",
+          "default": true
+        },
+        {
+          "key": "asian_list",
+          "kind": "multiSelect",
+          "label": "$t:category_list",
+          "hint": "$t:category_list_hint",
+          "default": [
+            "lunar-new-year",
+            "mid-autumn",
+            "diwali",
+            "holi",
+            "vesak"
+          ],
+          "options": [
+            {
+              "value": "lunar-new-year",
+              "label": "$t:occ_lunar_new_year"
+            },
+            {
+              "value": "mid-autumn",
+              "label": "$t:occ_mid_autumn"
+            },
+            {
+              "value": "diwali",
+              "label": "$t:occ_diwali"
+            },
+            {
+              "value": "holi",
+              "label": "$t:occ_holi"
+            },
+            {
+              "value": "vesak",
+              "label": "$t:occ_vesak"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cat_world",
+      "title": "$t:cat_world",
+      "description": "$t:cat_world_desc",
+      "fields": [
+        {
+          "key": "world_on",
+          "kind": "bool",
+          "label": "$t:category_on",
+          "default": true
+        },
+        {
+          "key": "world_list",
+          "kind": "multiSelect",
+          "label": "$t:category_list",
+          "hint": "$t:category_list_hint",
+          "default": [
+            "dia-de-muertos",
+            "nowruz"
+          ],
+          "options": [
+            {
+              "value": "dia-de-muertos",
+              "label": "$t:occ_dia_de_muertos"
+            },
+            {
+              "value": "nowruz",
+              "label": "$t:occ_nowruz"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "birthdays",
+      "title": "$t:group_birthdays",
+      "description": "$t:group_birthdays_desc",
+      "fields": [
+        {
+          "key": "etherBirthday",
+          "kind": "bool",
+          "label": "$t:ether_birthday",
+          "hint": "$t:ether_birthday_hint",
+          "default": true
+        },
+        {
+          "key": "serverBirthday",
+          "kind": "bool",
+          "label": "$t:server_birthday",
+          "hint": "$t:server_birthday_hint",
+          "default": true
+        },
+        {
+          "key": "birthdays",
+          "kind": "rows",
+          "label": "$t:people",
+          "hint": "$t:people_hint",
+          "addLabel": "$t:people_add",
+          "default": [],
+          "columns": [
+            {
+              "key": "name",
+              "kind": "text",
+              "label": "$t:person_name"
+            },
+            {
+              "key": "date",
+              "kind": "text",
+              "label": "$t:person_date"
+            },
+            {
+              "key": "viewer",
+              "kind": "viewer",
+              "label": "$t:person_viewer",
+              "hint": "$t:person_viewer_hint"
+            },
+            {
+              "key": "greeting",
+              "kind": "text",
+              "label": "$t:person_greeting",
+              "hint": "$t:person_greeting_hint"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "customize",
+      "title": "$t:group_customize",
+      "description": "$t:group_customize_desc",
+      "advanced": true,
+      "fields": [
+        {
+          "key": "customize",
+          "kind": "rows",
+          "label": "$t:customize",
+          "hint": "$t:customize_hint",
+          "addLabel": "$t:customize_add",
+          "default": [],
+          "columns": [
+            {
+              "key": "occasion",
+              "kind": "select",
+              "label": "$t:col_occasion",
+              "options": [
+                {
+                  "value": "new-year",
+                  "label": "$t:occ_new_year"
+                },
+                {
+                  "value": "valentines",
+                  "label": "$t:occ_valentines"
+                },
+                {
+                  "value": "st-patricks",
+                  "label": "$t:occ_st_patricks"
+                },
+                {
+                  "value": "carnival",
+                  "label": "$t:occ_carnival"
+                },
+                {
+                  "value": "halloween",
+                  "label": "$t:occ_halloween"
+                },
+                {
+                  "value": "thanksgiving-us",
+                  "label": "$t:occ_thanksgiving_us"
+                },
+                {
+                  "value": "thanksgiving-ca",
+                  "label": "$t:occ_thanksgiving_ca"
+                },
+                {
+                  "value": "christmas",
+                  "label": "$t:occ_christmas"
+                },
+                {
+                  "value": "easter",
+                  "label": "$t:occ_easter"
+                },
+                {
+                  "value": "easter-orthodox",
+                  "label": "$t:occ_easter_orthodox"
+                },
+                {
+                  "value": "hanukkah",
+                  "label": "$t:occ_hanukkah"
+                },
+                {
+                  "value": "passover",
+                  "label": "$t:occ_passover"
+                },
+                {
+                  "value": "rosh-hashanah",
+                  "label": "$t:occ_rosh_hashanah"
+                },
+                {
+                  "value": "ramadan",
+                  "label": "$t:occ_ramadan"
+                },
+                {
+                  "value": "eid-al-fitr",
+                  "label": "$t:occ_eid_al_fitr"
+                },
+                {
+                  "value": "eid-al-adha",
+                  "label": "$t:occ_eid_al_adha"
+                },
+                {
+                  "value": "lunar-new-year",
+                  "label": "$t:occ_lunar_new_year"
+                },
+                {
+                  "value": "mid-autumn",
+                  "label": "$t:occ_mid_autumn"
+                },
+                {
+                  "value": "diwali",
+                  "label": "$t:occ_diwali"
+                },
+                {
+                  "value": "holi",
+                  "label": "$t:occ_holi"
+                },
+                {
+                  "value": "vesak",
+                  "label": "$t:occ_vesak"
+                },
+                {
+                  "value": "dia-de-muertos",
+                  "label": "$t:occ_dia_de_muertos"
+                },
+                {
+                  "value": "nowruz",
+                  "label": "$t:occ_nowruz"
+                },
+                {
+                  "value": "birthday",
+                  "label": "$t:occ_birthday"
+                },
+                {
+                  "value": "ether-birthday",
+                  "label": "$t:occ_ether_birthday"
+                },
+                {
+                  "value": "server-birthday",
+                  "label": "$t:occ_server_birthday"
+                }
+              ]
+            },
+            {
+              "key": "name",
+              "kind": "text",
+              "label": "$t:col_name"
+            },
+            {
+              "key": "dates",
+              "kind": "text",
+              "label": "$t:col_dates",
+              "hint": "$t:col_dates_hint"
+            },
+            {
+              "key": "accent",
+              "kind": "color",
+              "label": "$t:col_accent"
+            },
+            {
+              "key": "greeting",
+              "kind": "text",
+              "label": "$t:col_greeting"
+            },
+            {
+              "key": "keyword",
+              "kind": "text",
+              "label": "$t:col_keyword",
+              "hint": "$t:col_keyword_hint"
+            },
+            {
+              "key": "css",
+              "kind": "textarea",
+              "label": "$t:col_css",
+              "hint": "$t:col_css_hint",
+              "code": true,
+              "lines": 8
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "custom",
+      "title": "$t:group_custom",
+      "description": "$t:group_custom_desc",
+      "advanced": true,
+      "fields": [
+        {
+          "key": "custom",
+          "kind": "rows",
+          "label": "$t:custom",
+          "hint": "$t:custom_hint",
+          "addLabel": "$t:custom_add",
+          "default": [],
+          "columns": [
+            {
+              "key": "name",
+              "kind": "text",
+              "label": "$t:col_name"
+            },
+            {
+              "key": "dates",
+              "kind": "text",
+              "label": "$t:col_dates",
+              "hint": "$t:col_dates_hint"
+            },
+            {
+              "key": "look",
+              "kind": "select",
+              "label": "$t:col_look",
+              "options": [
+                {
+                  "value": "christmas",
+                  "label": "$t:occ_christmas"
+                },
+                {
+                  "value": "new-year",
+                  "label": "$t:occ_new_year"
+                },
+                {
+                  "value": "hanukkah",
+                  "label": "$t:occ_hanukkah"
+                },
+                {
+                  "value": "ramadan",
+                  "label": "$t:occ_ramadan"
+                },
+                {
+                  "value": "eid-al-fitr",
+                  "label": "$t:occ_eid_al_fitr"
+                },
+                {
+                  "value": "eid-al-adha",
+                  "label": "$t:occ_eid_al_adha"
+                },
+                {
+                  "value": "lunar-new-year",
+                  "label": "$t:occ_lunar_new_year"
+                },
+                {
+                  "value": "mid-autumn",
+                  "label": "$t:occ_mid_autumn"
+                },
+                {
+                  "value": "diwali",
+                  "label": "$t:occ_diwali"
+                },
+                {
+                  "value": "holi",
+                  "label": "$t:occ_holi"
+                },
+                {
+                  "value": "vesak",
+                  "label": "$t:occ_vesak"
+                },
+                {
+                  "value": "valentines",
+                  "label": "$t:occ_valentines"
+                },
+                {
+                  "value": "st-patricks",
+                  "label": "$t:occ_st_patricks"
+                },
+                {
+                  "value": "carnival",
+                  "label": "$t:occ_carnival"
+                },
+                {
+                  "value": "easter",
+                  "label": "$t:occ_easter"
+                },
+                {
+                  "value": "easter-orthodox",
+                  "label": "$t:occ_easter_orthodox"
+                },
+                {
+                  "value": "nowruz",
+                  "label": "$t:occ_nowruz"
+                },
+                {
+                  "value": "passover",
+                  "label": "$t:occ_passover"
+                },
+                {
+                  "value": "rosh-hashanah",
+                  "label": "$t:occ_rosh_hashanah"
+                },
+                {
+                  "value": "halloween",
+                  "label": "$t:occ_halloween"
+                },
+                {
+                  "value": "dia-de-muertos",
+                  "label": "$t:occ_dia_de_muertos"
+                },
+                {
+                  "value": "thanksgiving-us",
+                  "label": "$t:occ_thanksgiving_us"
+                },
+                {
+                  "value": "thanksgiving-ca",
+                  "label": "$t:occ_thanksgiving_ca"
+                },
+                {
+                  "value": "birthday",
+                  "label": "$t:occ_birthday"
+                },
+                {
+                  "value": "ether-birthday",
+                  "label": "$t:occ_ether_birthday"
+                },
+                {
+                  "value": "server-birthday",
+                  "label": "$t:occ_server_birthday"
+                }
+              ]
+            },
+            {
+              "key": "accent",
+              "kind": "color",
+              "label": "$t:col_accent"
+            },
+            {
+              "key": "greeting",
+              "kind": "text",
+              "label": "$t:col_greeting"
+            },
+            {
+              "key": "keyword",
+              "kind": "text",
+              "label": "$t:col_keyword",
+              "hint": "$t:col_keyword_hint"
+            },
+            {
+              "key": "css",
+              "kind": "textarea",
+              "label": "$t:col_css",
+              "hint": "$t:col_css_hint",
+              "code": true,
+              "lines": 8
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,107 @@
+// deno test -A tests/seasonal-themes/
+import { assert, assertEquals } from "jsr:@std/assert@1";
+
+type KV = Map<string, string>;
+function fakeEther(settings: Record<string, unknown>, active: (w: unknown) => boolean = () => false) {
+  const kv: KV = new Map();
+  const upserts: Record<string, unknown>[] = [];
+  (globalThis as any).ether = {
+    settings: { get: () => settings },
+    kv: { get: (k: string) => kv.get(k) ?? null, put: (k: string, v: string) => void kv.set(k, v) },
+    calendar: { active },
+    collections: { upsert: (spec: Record<string, unknown>) => void upserts.push(spec) },
+  };
+  return { kv, upserts };
+}
+
+const mod = await import("../../seasonal-themes/src/plugin.ts");
+const { handle, parseDates, validate, buildOccasions } = mod;
+
+Deno.test("dates accept a day or a range and reject nonsense", () => {
+  assertEquals(parseDates("03-17"), { dates: [{ from: "03-17", to: "03-17", yearly: true }] });
+  assertEquals(parseDates("12-01 to 12-26"), { dates: [{ from: "12-01", to: "12-26", yearly: true }] });
+  assertEquals(parseDates("12-20 - 01-06"), { dates: [{ from: "12-20", to: "01-06", yearly: true }] });
+  for (const bad of ["", "13-01", "02-30", "April 10", "04-10 to", "1-2"]) assertEquals(parseDates(bad), null, bad);
+});
+
+Deno.test("the seasons route lists switched-on occasions with their look", () => {
+  fakeEther({ islamic_on: false, asian_list: ["diwali"], surfaces: ["console", "jellyfin"] });
+  const res = handle({ method: "GET", path: "/ether/seasons", query: { installedAt: "2025-12-06" } });
+  assertEquals(res.status, 200);
+  const body = res.body as { surfaces: string[]; occasions: { id: string; css: string; keyword?: string }[] };
+  assertEquals(body.surfaces, ["console", "jellyfin"]);
+  const ids = body.occasions.map((o) => o.id);
+  assert(ids.includes("christmas") && ids.includes("diwali"));
+  assert(!ids.includes("ramadan") && !ids.includes("holi"), "switched-off occasions are left out");
+  assert(ids.includes("server-birthday"), "the server turns one next year");
+  for (const o of body.occasions) {
+    assert(o.css && o.css.includes(".ether-season"), `${o.id} has CSS`);
+    assertEquals(o.keyword, undefined);
+  }
+});
+
+Deno.test("birthdays, changes and custom occasions", () => {
+  fakeEther({});
+  const list = buildOccasions({
+    style: "touch", surfaces: [], greetings: true, collections: true,
+    enabled: new Set(["christmas"]), etherBirthday: true, serverBirthday: false,
+    birthdays: [{ name: "Esmail EL BoB", date: "04-10", viewer: 3 }, { name: "No date" }],
+    customize: [{ occasion: "christmas", name: "Xmas", dates: "12-20 to 12-26", accent: "#00ff00", css: ".ether-season::before{content:'x'}" }],
+    custom: [{ name: "Family day", dates: "06-01", look: "valentines" }],
+  }, "", new Date(2027, 0, 5));
+  const byId = Object.fromEntries(list.map((o) => [o.id, o]));
+  assertEquals(byId["christmas"].name, "Xmas");
+  assertEquals(byId["christmas"].when, { dates: [{ from: "12-20", to: "12-26", yearly: true }] });
+  assertEquals(byId["christmas"].accent, "#00ff00");
+  assertEquals(byId["christmas"].css, ".ether-season::before{content:'x'}");
+  assertEquals(byId["birthday-1"].viewers, [3]);
+  assertEquals(byId["birthday-1"].greeting, "Happy birthday, Esmail EL BoB!");
+  assertEquals(byId["birthday-1"].priority, 100);
+  assertEquals(byId["birthday-2"], undefined);
+  assertEquals(byId["ether-birthday"].since, 2026);
+  assertEquals(byId["custom-family-day"].name, "Family day");
+  assert(byId["custom-family-day"].css!.includes("ether-season"));
+});
+
+Deno.test("no greetings when the owner turns them off", () => {
+  fakeEther({});
+  const list = buildOccasions({
+    style: "whisper", surfaces: [], greetings: false, collections: true, enabled: new Set(["halloween"]),
+    etherBirthday: false, serverBirthday: false, birthdays: [], customize: [], custom: [],
+  }, "");
+  assertEquals(list.map((o) => o.greeting), [""]);
+});
+
+Deno.test("configure points at the row and column that is wrong", () => {
+  const errors = validate({
+    birthdays: [{ name: "", date: "4/10" }],
+    customize: [{ occasion: "christmas", dates: "soon" }, { occasion: "christmas" }],
+    custom: [{ name: "Day", dates: "06-01", accent: "green" }],
+  });
+  assertEquals(Object.keys(errors).sort(), [
+    "birthdays.0.date", "birthdays.0.name", "custom.0.accent", "customize.0.dates", "customize.1.occasion",
+  ]);
+  assertEquals(validate({ birthdays: [{ name: "A", date: "04-10" }] }), {});
+});
+
+Deno.test("collections: the schedule shows only what is on, and writes only changes", () => {
+  const onNow = (w: any) => w?.holidays?.includes("christmas");
+  const { upserts } = fakeEther({ christian_list: ["christmas", "easter"] }, onNow);
+  handle({ method: "POST", path: "/ether/job/collections" });
+  const names = upserts.map((u) => u.id);
+  assertEquals(names, ["seasonal-christmas-movies", "seasonal-christmas-tv"]);
+  assertEquals(upserts[0].browseInApps, true);
+  assertEquals((upserts[0].sources as any[])[0], { kind: "tmdbKeyword", label: "christmas" });
+  assertEquals(upserts[1].mediaType, "show");
+  handle({ method: "POST", path: "/ether/job/collections" });
+  assertEquals(upserts.length, 2, "unchanged collections are not rewritten");
+});
+
+Deno.test("collections: the button builds every pair, hidden outside its dates", () => {
+  const { upserts } = fakeEther({}, () => false);
+  const res = handle({ method: "POST", path: "/ether/action/syncCollections" });
+  assertEquals(res.status, 200);
+  assert(upserts.length > 30);
+  assert(upserts.every((u) => u.browseInApps === false));
+  assert(upserts.some((u) => u.id === "seasonal-ramadan-movies"));
+});

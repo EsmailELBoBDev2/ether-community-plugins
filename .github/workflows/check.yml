@@ -88,3 +88,47 @@ jobs:
         run: |
           cp -r theporndb "$RUNNER_TEMP/theporndb"
           ether plugin check "$RUNNER_TEMP/theporndb"
+
+  seasonal-themes:
+    runs-on: ubuntu-latest
+    env:
+      # Seasons, calendar.active and the textarea/color/rows setting kinds are
+      # proposed upstream; until they land the check runs against the fork.
+      ETHER_REPO: EsmailELBoBDev2/ether
+      ETHER_REF: seasonal-themes
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Plugin tests
+        run: deno test -A tests/seasonal-themes/
+      - name: Settings and strings match the occasion list
+        run: |
+          cd seasonal-themes && deno run -A tools/schema.ts
+          git diff --exit-code settings.schema.json i18n/en.json
+      - name: The shipped bundle is the source
+        run: |
+          deno run -A npm:esbuild@0.24.0 seasonal-themes/src/plugin.ts --bundle --format=iife --global-name=__plugin --target=es2020 --outfile="$RUNNER_TEMP/plugin.js"
+          cmp seasonal-themes/dist/plugin.js "$RUNNER_TEMP/plugin.js"
+      - name: Fetch Ether
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.ETHER_REPO }}
+          ref: ${{ env.ETHER_REF }}
+          path: .ether
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: .ether/go.mod
+          cache-dependency-path: .ether/go.sum
+      - name: Build the Ether CLI
+        working-directory: .ether
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          CGO_ENABLED=0 go build -o "$RUNNER_TEMP/bin/ether" ./cmd/ether
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Conformance check
+        run: |
+          cp -r seasonal-themes "$RUNNER_TEMP/seasonal-themes"
+          rm -rf "$RUNNER_TEMP/seasonal-themes/tools"
+          ether plugin check "$RUNNER_TEMP/seasonal-themes"
