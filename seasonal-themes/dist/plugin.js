@@ -17,7 +17,7 @@ var __plugin = (() => {
   };
   var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
 
-  // src/plugin.ts
+  // seasonal-themes/src/plugin.ts
   var plugin_exports = {};
   __export(plugin_exports, {
     buildOccasions: () => buildOccasions,
@@ -27,7 +27,7 @@ var __plugin = (() => {
     validate: () => validate
   });
 
-  // src/decorations.ts
+  // seasonal-themes/src/decorations.ts
   var corners = ["bottom-right", "bottom-left", "top-right"];
   function spot(c) {
     if (c === "top-right") return "top: calc(var(--season-top, 0px) + 10px); right: clamp(96px, 19vw, 360px)";
@@ -380,7 +380,7 @@ var __plugin = (() => {
   decorations["server-birthday"] = { accent: "#b197fc", css: (st, c = "bottom-right") => decorations.birthday.css(st, c).replace(/#ff8fb1/g, "#b197fc") };
   var decorationIds = Object.keys(decorations);
 
-  // src/occasions.ts
+  // seasonal-themes/src/occasions.ts
   var holiday = (id) => ({ holidays: [id] });
   var yearly = (from, to = from) => ({ dates: [{ from, to, yearly: true }] });
   var categories = [
@@ -419,7 +419,7 @@ var __plugin = (() => {
   var ETHER_BIRTHDAY = { date: "10-19", since: 2026 };
   var PRIORITY = { person: 100, ether: 90, server: 80, custom: 40 };
 
-  // src/plugin.ts
+  // seasonal-themes/src/plugin.ts
   var ok = (body) => ({ status: 200, body });
   var SURFACES = ["console", "portal", "jellyfin", "silo"];
   var HEX = /^#[0-9a-fA-F]{6}$/;

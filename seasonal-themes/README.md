@@ -54,7 +54,7 @@ Ether with `contributes.seasons`, the `calendar.active` host call and the `texta
 
 ```bash
 deno run -A tools/schema.ts        # settings.schema.json and i18n/en.json from src/occasions.ts
-deno run -A npm:esbuild@0.24.0 src/plugin.ts --bundle --format=iife --global-name=__plugin --target=es2020 --outfile=dist/plugin.js
+(cd .. && deno run -A npm:esbuild@0.24.0 seasonal-themes/src/plugin.ts --bundle --format=iife --global-name=__plugin --target=es2020 --outfile=seasonal-themes/dist/plugin.js)
 deno test -A ../tests/seasonal-themes/
 deno run -A tools/preview.ts preview.html touch   # every decoration on a mock page
 ```
