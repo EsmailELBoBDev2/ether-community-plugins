@@ -27,6 +27,27 @@
           ]
         },
         {
+          "key": "corner",
+          "kind": "select",
+          "label": "$t:corner",
+          "hint": "$t:corner_hint",
+          "default": "bottom-right",
+          "options": [
+            {
+              "value": "bottom-right",
+              "label": "$t:corner_bottom_right"
+            },
+            {
+              "value": "bottom-left",
+              "label": "$t:corner_bottom_left"
+            },
+            {
+              "value": "top-right",
+              "label": "$t:corner_top_right"
+            }
+          ]
+        },
+        {
           "key": "surfaces",
           "kind": "multiSelect",
           "label": "$t:surfaces",

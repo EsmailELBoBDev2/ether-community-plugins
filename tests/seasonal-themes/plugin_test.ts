@@ -1,5 +1,6 @@
 // deno test -A tests/seasonal-themes/
 import { assert, assertEquals } from "jsr:@std/assert@1";
+import { decorations } from "../../seasonal-themes/src/decorations.ts";
 
 type KV = Map<string, string>;
 function fakeEther(settings: Record<string, unknown>, active: (w: unknown) => boolean = () => false) {
@@ -43,7 +44,7 @@ Deno.test("the seasons route lists switched-on occasions with their look", () =>
 Deno.test("birthdays, changes and custom occasions", () => {
   fakeEther({});
   const list = buildOccasions({
-    style: "touch", surfaces: [], greetings: true, collections: true,
+    style: "touch", corner: "bottom-right", surfaces: [], greetings: true, collections: true,
     enabled: new Set(["christmas"]), etherBirthday: true, serverBirthday: false,
     birthdays: [{ name: "Esmail EL BoB", date: "04-10", viewer: 3 }, { name: "No date" }],
     customize: [{ occasion: "christmas", name: "Xmas", dates: "12-20 to 12-26", accent: "#00ff00", css: ".ether-season::before{content:'x'}" }],
@@ -66,7 +67,7 @@ Deno.test("birthdays, changes and custom occasions", () => {
 Deno.test("no greetings when the owner turns them off", () => {
   fakeEther({});
   const list = buildOccasions({
-    style: "whisper", surfaces: [], greetings: false, collections: true, enabled: new Set(["halloween"]),
+    style: "whisper", corner: "bottom-right", surfaces: [], greetings: false, collections: true, enabled: new Set(["halloween"]),
     etherBirthday: false, serverBirthday: false, birthdays: [], customize: [], custom: [],
   }, "");
   assertEquals(list.map((o) => o.greeting), [""]);
@@ -104,4 +105,14 @@ Deno.test("collections: the button builds every pair, hidden outside its dates",
   assert(upserts.length > 30);
   assert(upserts.every((u) => u.browseInApps === false));
   assert(upserts.some((u) => u.id === "seasonal-ramadan-movies"));
+});
+
+Deno.test("ornaments sit in the chosen corner, not over the page under the header", () => {
+  for (const id of ["hanukkah", "ramadan", "eid-al-fitr", "mid-autumn", "diwali", "lunar-new-year", "new-year"]) {
+    const corner = decorations[id].css("touch", "bottom-right");
+    assert(!corner.includes("top: calc(var(--season-top, 0px) +"), `${id} still hangs under the header`);
+    assert(corner.includes("bottom:"), `${id} has no bottom position`);
+    assert(decorations[id].css("touch", "bottom-left").includes("left: clamp("), `${id} ignores bottom-left`);
+    assert(decorations[id].css("touch", "top-right").includes("var(--season-top"), `${id} ignores top-right`);
+  }
 });

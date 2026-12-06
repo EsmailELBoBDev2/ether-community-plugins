@@ -4,7 +4,7 @@
 // occasion on the console, the viewer portal and Jellyfin Web, and greets on
 // Silo's sign-in. A schedule keeps a movie and a TV collection per occasion,
 // shown in the apps only while the occasion lasts.
-import { decorations, type Style } from "./decorations.ts";
+import { corners, decorations, type Corner, type Style } from "./decorations.ts";
 import { categories, ETHER_BIRTHDAY, occasions, PRIORITY, type When } from "./occasions.ts";
 
 declare const ether: any;
@@ -14,6 +14,7 @@ type Row = Record<string, unknown>;
 
 type Settings = {
   style: Style;
+  corner: Corner;
   surfaces: string[];
   greetings: boolean;
   collections: boolean;
@@ -62,6 +63,7 @@ function readSettings(extra?: Record<string, unknown>): Settings {
   if (extra) raw = { ...raw, ...extra };
   const bool = (k: string, d: boolean) => (typeof raw[k] === "boolean" ? (raw[k] as boolean) : d);
   const style = ["whisper", "touch", "celebrate"].includes(str(raw.style)) ? (str(raw.style) as Style) : "touch";
+  const corner = corners.includes(str(raw.corner) as Corner) ? (str(raw.corner) as Corner) : "bottom-right";
   const surfaces = Array.isArray(raw.surfaces) ? raw.surfaces.filter((s) => SURFACES.includes(String(s))).map(String) : SURFACES;
   const enabled = new Set<string>();
   for (const c of categories) {
@@ -72,6 +74,7 @@ function readSettings(extra?: Record<string, unknown>): Settings {
   }
   return {
     style,
+    corner,
     surfaces,
     greetings: bool("greetings", true),
     collections: bool("collections", true),
@@ -103,9 +106,9 @@ function slug(s: string): string {
   return s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "occasion";
 }
 
-function look(id: string, style: Style) {
+function look(id: string, s: Settings) {
   const d = decorations[id] ?? decorations["birthday"];
-  return { accent: d.accent, css: d.css(style) };
+  return { accent: d.accent, css: d.css(s.style, s.corner) };
 }
 
 /** Applies a "Change an occasion" row on top of an occasion. */
@@ -128,11 +131,11 @@ export function buildOccasions(s: Settings, installedAt: string, now = new Date(
   const out: SeasonOccasion[] = [];
   for (const o of occasions) {
     if (!s.enabled.has(o.id)) continue;
-    out.push(customized({ id: o.id, name: o.name, when: o.when, priority: o.priority, ...look(o.look ?? o.id, s.style), greeting: o.greeting, keyword: o.keyword }, s, o.id));
+    out.push(customized({ id: o.id, name: o.name, when: o.when, priority: o.priority, ...look(o.look ?? o.id, s), greeting: o.greeting, keyword: o.keyword }, s, o.id));
   }
   const year = now.getFullYear();
   if (s.etherBirthday && year > ETHER_BIRTHDAY.since) {
-    const base = look("ether-birthday", s.style);
+    const base = look("ether-birthday", s);
     out.push(customized({
       id: "ether-birthday", name: "Ether's birthday", when: parseDates(ETHER_BIRTHDAY.date)!, priority: PRIORITY.ether,
       ...base, greeting: "Happy {ordinal} birthday, Ether!", since: ETHER_BIRTHDAY.since, keyword: "birthday",
@@ -142,7 +145,7 @@ export function buildOccasions(s: Settings, installedAt: string, now = new Date(
   if (s.serverBirthday && installed && year > Number(installed[1])) {
     out.push(customized({
       id: "server-birthday", name: "Server birthday", when: parseDates(installed[2])!, priority: PRIORITY.server,
-      ...look("server-birthday", s.style), greeting: "This server turns {years} today. Happy birthday!",
+      ...look("server-birthday", s), greeting: "This server turns {years} today. Happy birthday!",
       since: Number(installed[1]), keyword: "birthday",
     }, s, "server-birthday"));
   }
@@ -153,7 +156,7 @@ export function buildOccasions(s: Settings, installedAt: string, now = new Date(
     const viewer = Number(r.viewer);
     const person = customized({
       id: `birthday-${i + 1}`, name: `${name}'s birthday`, when, priority: PRIORITY.person,
-      ...look("birthday", s.style), greeting: `Happy birthday, ${name}!`, keyword: "birthday",
+      ...look("birthday", s), greeting: `Happy birthday, ${name}!`, keyword: "birthday",
     }, s, "birthday");
     person.name = `${name}'s birthday`;
     person.when = when;
@@ -169,7 +172,7 @@ export function buildOccasions(s: Settings, installedAt: string, now = new Date(
     let id = `custom-${slug(name)}`;
     while (used.has(id)) id += "-x";
     used.add(id);
-    const base = look(str(r.look) || "birthday", s.style);
+    const base = look(str(r.look) || "birthday", s);
     out.push({
       id, name, when, priority: PRIORITY.custom,
       accent: HEX.test(str(r.accent)) ? str(r.accent) : base.accent,

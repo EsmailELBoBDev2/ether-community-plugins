@@ -10,6 +10,20 @@
 
 export type Style = "whisper" | "touch" | "celebrate";
 
+/** Where the single ornament sits. Particles, lights and bunting stay at the top. */
+export type Corner = "bottom-right" | "bottom-left" | "top-right";
+export const corners: Corner[] = ["bottom-right", "bottom-left", "top-right"];
+
+// Ornaments sit in a screen corner so they never cover a title or a poster
+// row; "top-right" hangs them under the header as the first version did.
+function spot(c: Corner): string {
+  if (c === "top-right") return "top: calc(var(--season-top, 0px) + 10px); right: clamp(96px, 19vw, 360px)";
+  return `bottom: 14px; ${side(c)}: clamp(16px, 2.5vw, 48px)`;
+}
+const side = (c: Corner) => (c === "bottom-left" ? "left" : "right");
+// Corner ornaments are drawn a little smaller than the ones under the header.
+const fit = (c: Corner, n: number) => Math.round(c === "top-right" ? n : n * .8);
+
 const url = (svg: string) => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 
 // Deterministic pseudo-random numbers, so a decoration is identical on every
@@ -119,9 +133,19 @@ export function bunting(colors: string[], picado = false): string {
 }
 
 // One hanging ornament near the top right that sways from its string.
-export function hanging(svg: string, w: number, h: number, right = "clamp(96px, 19vw, 360px)"): string {
+export function hanging(svg: string, w: number, h: number, c: Corner = "top-right"): string {
+  if (c !== "top-right") {
+    const W = fit(c, w), H = fit(c, h);
+    return `.ether-season::before {
+  content: ""; position: fixed; ${spot(c)}; width: ${W}px; height: ${H}px; pointer-events: none;
+  background: ${url(svg)} no-repeat 0 0 / ${W}px ${H}px;
+  animation: ether-season-bob 6s ease-in-out infinite;
+}
+@keyframes ether-season-bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+`;
+  }
   return `.ether-season::before {
-  content: ""; position: fixed; top: var(--season-top, 0px); right: ${right}; width: ${w}px; height: ${h}px; pointer-events: none;
+  content: ""; position: fixed; top: var(--season-top, 0px); right: clamp(96px, 19vw, 360px); width: ${w}px; height: ${h}px; pointer-events: none;
   background: ${url(svg)} no-repeat 0 0 / ${w}px ${h}px;
   transform-origin: 50% 0; animation: ether-season-sway 6s ease-in-out infinite;
 }
@@ -130,10 +154,11 @@ export function hanging(svg: string, w: number, h: number, right = "clamp(96px, 
 }
 
 // A still ornament with a soft glow, for the second pseudo-element.
-function glowAfter(svg: string, w: number, h: number, pos: string, seconds = 5): string {
+function glowAfter(svg: string, w: number, h: number, c: Corner, seconds = 5): string {
+  const W = fit(c, w), H = fit(c, h);
   return `.ether-season::after {
-  content: ""; position: fixed; ${pos}; width: ${w}px; height: ${h}px; pointer-events: none;
-  background: ${url(svg)} no-repeat 0 0 / ${w}px ${h}px;
+  content: ""; position: fixed; ${spot(c)}; width: ${W}px; height: ${H}px; pointer-events: none;
+  background: ${url(svg)} no-repeat 0 0 / ${W}px ${H}px;
   animation: ether-season-glow ${seconds}s ease-in-out infinite;
 }
 @keyframes ether-season-glow { 0%,100% { opacity: .7; } 50% { opacity: 1; } }
@@ -156,20 +181,23 @@ function burst(color: string, r: number) {
   }
   return S(r * 2.4, r * 2.4, `<g transform="translate(${r * 1.2} ${r * 1.2})">${rays}</g>`);
 }
-function fireworks(a: string, b: string): string {
+function fireworks(a: string, b: string, c: Corner): string {
+  const top = c === "top-right";
+  const big = top ? "top: calc(var(--season-top, 0px) + 18px); right: clamp(120px, 22vw, 420px)" : `bottom: 56px; ${side(c)}: clamp(72px, 7vw, 150px)`;
+  const small = top ? "top: calc(var(--season-top, 0px) + 64px); right: clamp(40px, 12vw, 260px)" : `bottom: 12px; ${side(c)}: clamp(16px, 2.5vw, 48px)`;
   return `.ether-season::before, .ether-season::after {
   content: ""; position: fixed; pointer-events: none; opacity: 0; transform-origin: 50% 50%;
   animation: ether-season-burst 5.5s ease-out infinite;
 }
-.ether-season::before { top: calc(var(--season-top, 0px) + 18px); right: clamp(120px, 22vw, 420px); width: 96px; height: 96px; background: ${url(burst(a, 40))} no-repeat 0 0 / 96px 96px; }
-.ether-season::after { top: calc(var(--season-top, 0px) + 64px); right: clamp(40px, 12vw, 260px); width: 72px; height: 72px; background: ${url(burst(b, 30))} no-repeat 0 0 / 72px 72px; animation-delay: 2.4s; }
+.ether-season::before { ${big}; width: 96px; height: 96px; background: ${url(burst(a, 40))} no-repeat 0 0 / 96px 96px; }
+.ether-season::after { ${small}; width: 72px; height: 72px; background: ${url(burst(b, 30))} no-repeat 0 0 / 72px 72px; animation-delay: 2.4s; }
 @keyframes ether-season-burst { 0% { transform: scale(.15); opacity: 0; } 10% { opacity: 1; } 65% { opacity: .9; } 100% { transform: scale(1); opacity: 0; } }
 `;
 }
 
 // ---------- the occasions ----------
 
-export type Decoration = { accent: string; css: (style: Style) => string };
+export type Decoration = { accent: string; css: (style: Style, corner?: Corner) => string };
 
 // "whisper" keeps only the colour and a thin line at the top; "touch" adds
 // one ornament and a light motion; "celebrate" lets the motion fill the
@@ -184,63 +212,63 @@ function pick(style: Style, accent: string, ornament: string, motion: string, li
 export const decorations: Record<string, Decoration> = {
   christmas: {
     accent: "#e3424f",
-    css: (st) => pick(st, "#e3424f", lights(["#ff5a5f", "#ffd166", "#6ee7a8", "#7cc4ff"]),
+    css: (st, c: Corner = "bottom-right") => pick(st, "#e3424f", lights(["#ff5a5f", "#ffd166", "#6ee7a8", "#7cc4ff"]),
       sky({ shapes: [shapes.dot("#fff", 3), shapes.dot("#fff", 2.2), shapes.dot("#fff", 3.6), shapes.dot("#fff", 1.8)], dir: "down", seconds: 22, area: "top", size: [8, 14], layers: 6, opacity: .75, seed: 11 }),
       "repeating-linear-gradient(90deg,#e3424f 0 18px,#f4f1ea 18px 24px,#2f9e62 24px 42px,#f4f1ea 42px 48px)"),
   },
   "new-year": {
     accent: "#f2c14e",
-    css: (st) => st === "whisper" ? pick(st, "#f2c14e", "", "", "linear-gradient(90deg,#f2c14e,#ff8fab,#9bd4ff)") : fireworks("#f2c14e", "#ff8fab"),
+    css: (st, c: Corner = "bottom-right") => st === "whisper" ? pick(st, "#f2c14e", "", "", "linear-gradient(90deg,#f2c14e,#ff8fab,#9bd4ff)") : fireworks("#f2c14e", "#ff8fab", c),
   },
   hanukkah: {
     accent: "#74b9ff",
-    css: (st) => {
+    css: (st, c: Corner = "bottom-right") => {
       let candles = "";
       for (let i = 0; i < 9; i++) {
         const x = 8 + i * 14, tall = i === 4 ? 6 : 0;
         candles += `<rect x="${x}" y="${18 - tall}" width="5" height="${20 + tall}" rx="1" fill="#dbe7ff"/><ellipse cx="${x + 2.5}" cy="${12 - tall}" rx="5" ry="6" fill="#ffd166" opacity=".25"/><path d="M${x + 2.5} ${6 - tall}c2 3 2 5 0 8-2-3-2-5 0-8z" fill="#ffd166"/>`;
       }
       const menorah = S(140, 64, `${candles}<path d="M10 40h120M70 40v18M52 60h36" stroke="#c9d6ea" stroke-width="3" stroke-linecap="round"/>`);
-      return pick(st, "#74b9ff", glowAfter(menorah, 140, 64, "top: calc(var(--season-top, 0px) + 10px); right: clamp(96px, 19vw, 360px)", 2.6).replace(/::after/g, "::before").replace("ether-season-glow", "ether-season-glow"),
+      return pick(st, "#74b9ff", glowAfter(menorah, 140, 64, c, 2.6).replace(/::after/g, "::before"),
         sky({ shapes: [shapes.sparkle("#cfe3ff"), shapes.sparkle("#74b9ff")], dir: "down", seconds: 26, area: "top", size: [7, 11], opacity: .7, seed: 5 }));
     },
   },
   ramadan: {
     accent: "#f2c46b",
-    css: (st) => pick(st, "#f2c46b",
-      hanging(S(150, 120, `${fanous(4, 40, .85)}${fanous(46, 26, .66)}${crescent(96, 34, 40)}${star(86, 30, 9)}${star(140, 70, 7)}${star(124, 86, 6)}`), 150, 120),
+    css: (st, c: Corner = "bottom-right") => pick(st, "#f2c46b",
+      hanging(S(150, 120, `${fanous(4, 40, .85)}${fanous(46, 26, .66)}${crescent(96, 34, 40)}${star(86, 30, 9)}${star(140, 70, 7)}${star(124, 86, 6)}`), 150, 120, c),
       sky({ shapes: [shapes.sparkle("#ffe7a8"), shapes.dot("#ffe7a8", 1.8)], dir: "down", seconds: 34, area: "top", size: [6, 10], opacity: .55, seed: 3 })),
   },
   "eid-al-fitr": {
     accent: "#57c48b",
-    css: (st) => pick(st, "#57c48b", lights(["#ffd27a", "#fff1c1", "#ffd27a", "#8fe3b5"], "#38443d"),
-      glowAfter(S(70, 70, `${crescent(14, 10, 46)}${star(6, 8, 9)}`), 70, 70, "top: calc(var(--season-top, 0px) + 30px); right: clamp(60px, 14vw, 300px)")),
+    css: (st, c: Corner = "bottom-right") => pick(st, "#57c48b", lights(["#ffd27a", "#fff1c1", "#ffd27a", "#8fe3b5"], "#38443d"),
+      glowAfter(S(70, 70, `${crescent(14, 10, 46)}${star(6, 8, 9)}`), 70, 70, c)),
   },
   "eid-al-adha": {
     accent: "#4fb58a",
-    css: (st) => pick(st, "#4fb58a", lights(["#ffd27a", "#fff1c1", "#ffd27a", "#9ad8ff"], "#38443d"),
-      glowAfter(S(70, 70, `${crescent(14, 10, 46)}${star(6, 8, 9)}`), 70, 70, "top: calc(var(--season-top, 0px) + 30px); right: clamp(60px, 14vw, 300px)")),
+    css: (st, c: Corner = "bottom-right") => pick(st, "#4fb58a", lights(["#ffd27a", "#fff1c1", "#ffd27a", "#9ad8ff"], "#38443d"),
+      glowAfter(S(70, 70, `${crescent(14, 10, 46)}${star(6, 8, 9)}`), 70, 70, c)),
   },
   "lunar-new-year": {
     accent: "#e8b04a",
-    css: (st) => pick(st, "#e8b04a", hanging(S(80, 80, `${lanternCN(0)}${lanternCN(44)}`), 80, 80),
+    css: (st, c: Corner = "bottom-right") => pick(st, "#e8b04a", hanging(S(80, 80, `${lanternCN(0)}${lanternCN(44)}`), 80, 80, c),
       sky({ shapes: [shapes.sparkle("#ffd27a"), shapes.dot("#ff6b6b", 2)], dir: "down", seconds: 30, area: "top", size: [6, 10], opacity: .6, seed: 8 })),
   },
   "mid-autumn": {
     accent: "#f7d488",
-    css: (st) => pick(st, "#f7d488",
-      glowAfter(S(160, 160, `<defs><radialGradient id="m" cx=".4" cy=".4" r=".6"><stop offset="0" stop-color="#fff6d8"/><stop offset=".6" stop-color="#f2d58a"/><stop offset="1" stop-color="#e2b75a"/></radialGradient><radialGradient id="g"><stop offset=".55" stop-color="#f7d488" stop-opacity=".35"/><stop offset="1" stop-color="#f7d488" stop-opacity="0"/></radialGradient></defs><circle cx="80" cy="80" r="80" fill="url(#g)"/><circle cx="80" cy="80" r="44" fill="url(#m)"/><circle cx="66" cy="70" r="7" fill="#e2b75a" opacity=".35"/><circle cx="92" cy="94" r="5" fill="#e2b75a" opacity=".3"/>`), 160, 160, "top: calc(var(--season-top, 0px) - 10px); right: clamp(60px, 15vw, 320px)", 7).replace(/::after/g, "::before"),
+    css: (st, c: Corner = "bottom-right") => pick(st, "#f7d488",
+      glowAfter(S(160, 160, `<defs><radialGradient id="m" cx=".4" cy=".4" r=".6"><stop offset="0" stop-color="#fff6d8"/><stop offset=".6" stop-color="#f2d58a"/><stop offset="1" stop-color="#e2b75a"/></radialGradient><radialGradient id="g"><stop offset=".55" stop-color="#f7d488" stop-opacity=".35"/><stop offset="1" stop-color="#f7d488" stop-opacity="0"/></radialGradient></defs><circle cx="80" cy="80" r="80" fill="url(#g)"/><circle cx="80" cy="80" r="44" fill="url(#m)"/><circle cx="66" cy="70" r="7" fill="#e2b75a" opacity=".35"/><circle cx="92" cy="94" r="5" fill="#e2b75a" opacity=".3"/>`), 160, 160, c, 7).replace(/::after/g, "::before"),
       sky({ shapes: [shapes.sparkle("#fff1c1")], dir: "down", seconds: 40, area: "top", size: [5, 8], opacity: .5, seed: 2, layers: 3 })),
   },
   diwali: {
     accent: "#ffb627",
-    css: (st) => pick(st, "#ffb627",
-      glowAfter(S(130, 30, `${diya(0)}${diya(48)}${diya(96)}`), 130, 30, "top: calc(var(--season-top, 0px) + 10px); right: clamp(96px, 19vw, 360px)", 1.8).replace(/::after/g, "::before"),
+    css: (st, c: Corner = "bottom-right") => pick(st, "#ffb627",
+      glowAfter(S(130, 30, `${diya(0)}${diya(48)}${diya(96)}`), 130, 30, c, 1.8).replace(/::after/g, "::before"),
       sky({ shapes: [shapes.sparkle("#ffd27a"), shapes.dot("#ffb627", 1.8)], dir: "down", seconds: 28, area: "top", size: [6, 10], opacity: .65, seed: 9 })),
   },
   holi: {
     accent: "#ff5fa2",
-    css: (st) => st === "whisper" ? pick(st, "#ff5fa2", "", "", "linear-gradient(90deg,#ff5fa2,#ffd43b,#4dd4ff,#8ce99a)") : `.ether-season::after {
+    css: (st, c: Corner = "bottom-right") => st === "whisper" ? pick(st, "#ff5fa2", "", "", "linear-gradient(90deg,#ff5fa2,#ffd43b,#4dd4ff,#8ce99a)") : `.ether-season::after {
   content: ""; position: fixed; left: 0; right: 0; top: -12vh; height: 46vh; pointer-events: none; filter: blur(34px); opacity: .42;
   background: radial-gradient(closest-side, #ff5fa2, transparent) 62% 30% / 30vw 30vw no-repeat, radial-gradient(closest-side, #ffd43b, transparent) 80% 60% / 22vw 22vw no-repeat, radial-gradient(closest-side, #4dd4ff, transparent) 45% 20% / 26vw 26vw no-repeat, radial-gradient(closest-side, #8ce99a, transparent) 95% 15% / 18vw 18vw no-repeat;
   animation: ether-season-holi 14s ease-in-out infinite alternate;
@@ -250,48 +278,48 @@ export const decorations: Record<string, Decoration> = {
   },
   vesak: {
     accent: "#f6c453",
-    css: (st) => pick(st, "#f6c453", "", sky({ shapes: [shapes.lotus("#ffd27a"), shapes.lotus("#ffb3c7")], dir: "up", seconds: 30, area: "right", size: [16, 22], opacity: .7, seed: 6 })),
+    css: (st, c: Corner = "bottom-right") => pick(st, "#f6c453", "", sky({ shapes: [shapes.lotus("#ffd27a"), shapes.lotus("#ffb3c7")], dir: "up", seconds: 30, area: "right", size: [16, 22], opacity: .7, seed: 6 })),
   },
   valentines: {
     accent: "#ff7a9c",
-    css: (st) => pick(st, "#ff7a9c", "", sky({ shapes: [shapes.heart("#ff7a9c"), shapes.heart("#ffb3c7"), shapes.heart("#ff4d79")], dir: "up", seconds: 26, area: "right", size: [10, 16], opacity: .75, seed: 14 })),
+    css: (st, c: Corner = "bottom-right") => pick(st, "#ff7a9c", "", sky({ shapes: [shapes.heart("#ff7a9c"), shapes.heart("#ffb3c7"), shapes.heart("#ff4d79")], dir: "up", seconds: 26, area: "right", size: [10, 16], opacity: .75, seed: 14 })),
   },
   "st-patricks": {
     accent: "#40c057",
-    css: (st) => pick(st, "#40c057", "", sky({ shapes: [shapes.clover("#51cf66"), shapes.clover("#2f9e44")], dir: "down", seconds: 26, area: "top", size: [11, 16], opacity: .8, seed: 17 })),
+    css: (st, c: Corner = "bottom-right") => pick(st, "#40c057", "", sky({ shapes: [shapes.clover("#51cf66"), shapes.clover("#2f9e44")], dir: "down", seconds: 26, area: "top", size: [11, 16], opacity: .8, seed: 17 })),
   },
   carnival: {
     accent: "#b25cff",
-    css: (st) => pick(st, "#b25cff", bunting(["#b25cff", "#ffd43b", "#20c997", "#ff6b6b", "#4dabf7"]),
+    css: (st, c: Corner = "bottom-right") => pick(st, "#b25cff", bunting(["#b25cff", "#ffd43b", "#20c997", "#ff6b6b", "#4dabf7"]),
       sky({ shapes: [shapes.confetti("#ffd43b"), shapes.confetti("#b25cff"), shapes.confetti("#20c997"), shapes.confetti("#ff6b6b")], dir: "down", seconds: 18, area: "top", size: [10, 14], opacity: .8, seed: 21 })),
   },
   easter: {
     accent: "#c8a2ff",
-    css: (st) => pick(st, "#c8a2ff",
+    css: (st, c: Corner = "bottom-right") => pick(st, "#c8a2ff",
       `.ether-season::before {
-  content: ""; position: fixed; right: clamp(24px, 6vw, 120px); bottom: 0; width: 112px; height: 30px; pointer-events: none;
+  content: ""; position: fixed; ${side(c)}: clamp(24px, 6vw, 120px); bottom: 0; width: 112px; height: 30px; pointer-events: none;
   background: ${url(S(112, 30, `${egg(0, "#ffd6e7", "#ff8fb1")}${egg(28, "#d0ebff", "#74c0fc")}${egg(56, "#d3f9d8", "#69db7c")}${egg(84, "#fff3bf", "#ffd43b")}`))} no-repeat 0 0 / 112px 30px;
   animation: ether-season-peek 9s ease-in-out infinite;
 }
 @keyframes ether-season-peek { 0%, 70%, 100% { transform: translateY(22px); } 80%, 92% { transform: translateY(0); } }
 `, sky({ shapes: [shapes.petal("#ffc9de"), shapes.petal("#fff0f6")], dir: "down", seconds: 28, area: "top", size: [12, 17], opacity: .75, seed: 4 })),
   },
-  "easter-orthodox": { accent: "#9bd17b", css: (st) => decorations.easter.css(st).replace(/#c8a2ff/g, "#9bd17b") },
+  "easter-orthodox": { accent: "#9bd17b", css: (st, c: Corner = "bottom-right") => decorations.easter.css(st, c).replace(/#c8a2ff/g, "#9bd17b") },
   nowruz: {
     accent: "#69db7c",
-    css: (st) => pick(st, "#69db7c", "", sky({ shapes: [shapes.petal("#ffc9de"), shapes.petal("#ffffff"), shapes.leaf("#8ce99a")], dir: "down", seconds: 30, area: "top", size: [12, 17], opacity: .7, seed: 12 })),
+    css: (st, c: Corner = "bottom-right") => pick(st, "#69db7c", "", sky({ shapes: [shapes.petal("#ffc9de"), shapes.petal("#ffffff"), shapes.leaf("#8ce99a")], dir: "down", seconds: 30, area: "top", size: [12, 17], opacity: .7, seed: 12 })),
   },
   passover: {
     accent: "#4dabf7",
-    css: (st) => pick(st, "#4dabf7", lights(["#e7f1ff", "#4dabf7", "#e7f1ff", "#a5d8ff"]), ""),
+    css: (st, c: Corner = "bottom-right") => pick(st, "#4dabf7", lights(["#e7f1ff", "#4dabf7", "#e7f1ff", "#a5d8ff"]), ""),
   },
   "rosh-hashanah": {
     accent: "#e8a13a",
-    css: (st) => pick(st, "#e8a13a", "", sky({ shapes: [shapes.sparkle("#ffd27a"), shapes.dot("#e8a13a", 2)], dir: "down", seconds: 32, area: "top", size: [6, 10], opacity: .6, seed: 13 })),
+    css: (st, c: Corner = "bottom-right") => pick(st, "#e8a13a", "", sky({ shapes: [shapes.sparkle("#ffd27a"), shapes.dot("#e8a13a", 2)], dir: "down", seconds: 32, area: "top", size: [6, 10], opacity: .6, seed: 13 })),
   },
   halloween: {
     accent: "#ff8a2b",
-    css: (st) => pick(st, "#ff8a2b",
+    css: (st, c: Corner = "bottom-right") => pick(st, "#ff8a2b",
       `.ether-season::before {
   content: ""; position: fixed; left: 0; top: calc(var(--season-top, 0px) + 70px); width: 120px; height: 56px; pointer-events: none;
   background: ${url(S(120, 56, `${bat(0, 4, .62)}${bat(58, 26, .42)}`))} no-repeat 0 0 / 120px 56px;
@@ -307,19 +335,19 @@ export const decorations: Record<string, Decoration> = {
   },
   "dia-de-muertos": {
     accent: "#ff9f1c",
-    css: (st) => pick(st, "#ff9f1c", bunting(["#ff5d8f", "#ffb627", "#4cc9f0", "#9b5de5", "#80ed99"], true),
+    css: (st, c: Corner = "bottom-right") => pick(st, "#ff9f1c", bunting(["#ff5d8f", "#ffb627", "#4cc9f0", "#9b5de5", "#80ed99"], true),
       sky({ shapes: [shapes.petal("#ff9f1c"), shapes.petal("#ffb627")], dir: "down", seconds: 28, area: "top", size: [11, 16], opacity: .7, seed: 15 })),
   },
   "thanksgiving-us": {
     accent: "#e8873a",
-    css: (st) => pick(st, "#e8873a", "", sky({ shapes: [shapes.leaf("#e8873a"), shapes.leaf("#c2552d"), shapes.leaf("#e0b04a")], dir: "down", seconds: 28, area: "top", size: [12, 17], opacity: .8, seed: 18 })),
+    css: (st, c: Corner = "bottom-right") => pick(st, "#e8873a", "", sky({ shapes: [shapes.leaf("#e8873a"), shapes.leaf("#c2552d"), shapes.leaf("#e0b04a")], dir: "down", seconds: 28, area: "top", size: [12, 17], opacity: .8, seed: 18 })),
   },
-  "thanksgiving-ca": { accent: "#d9480f", css: (st) => decorations["thanksgiving-us"].css(st).replace(/#e8873a/g, "#d9480f") },
+  "thanksgiving-ca": { accent: "#d9480f", css: (st, c: Corner = "bottom-right") => decorations["thanksgiving-us"].css(st, c).replace(/#e8873a/g, "#d9480f") },
   birthday: {
     accent: "#ff8fb1",
-    css: (st) => pick(st, "#ff8fb1",
+    css: (st, c: Corner = "bottom-right") => pick(st, "#ff8fb1",
       `.ether-season::before {
-  content: ""; position: fixed; right: clamp(16px, 4vw, 96px); bottom: -34px; width: 68px; height: 90px; pointer-events: none; opacity: .85;
+  content: ""; position: fixed; ${side(c)}: clamp(16px, 4vw, 96px); bottom: -34px; width: 68px; height: 90px; pointer-events: none; opacity: .85;
   background: ${url(S(90, 120, `<g transform="translate(0 30) scale(1.6)">${shapes.balloon("#ff8fb1")}</g><g transform="translate(30 0) scale(1.9)">${shapes.balloon("#ffd166")}</g><g transform="translate(56 40) scale(1.4)">${shapes.balloon("#74c0fc")}</g>`))} no-repeat 0 0 / 68px 90px;
   animation: ether-season-float 7s ease-in-out infinite;
 }
@@ -330,7 +358,7 @@ export const decorations: Record<string, Decoration> = {
 
 // Ether's birthday and the server's birthday wear the birthday look in their
 // own colours.
-decorations["ether-birthday"] = { accent: "#6ee7df", css: (st) => decorations.birthday.css(st).replace(/#ff8fb1/g, "#6ee7df") };
-decorations["server-birthday"] = { accent: "#b197fc", css: (st) => decorations.birthday.css(st).replace(/#ff8fb1/g, "#b197fc") };
+decorations["ether-birthday"] = { accent: "#6ee7df", css: (st, c: Corner = "bottom-right") => decorations.birthday.css(st, c).replace(/#ff8fb1/g, "#6ee7df") };
+decorations["server-birthday"] = { accent: "#b197fc", css: (st, c: Corner = "bottom-right") => decorations.birthday.css(st, c).replace(/#ff8fb1/g, "#b197fc") };
 
 export const decorationIds = Object.keys(decorations);

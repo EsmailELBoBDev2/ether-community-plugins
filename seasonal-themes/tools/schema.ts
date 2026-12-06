@@ -2,7 +2,7 @@
 // Writes settings.schema.json and i18n/en.json from src/occasions.ts so the
 // settings always list exactly the occasions the plugin knows.
 import { categories, occasions } from "../src/occasions.ts";
-import { decorationIds } from "../src/decorations.ts";
+import { corners, decorationIds } from "../src/decorations.ts";
 
 const strings: Record<string, string> = {
   name: "Seasonal Themes",
@@ -23,6 +23,11 @@ const strings: Record<string, string> = {
   style_whisper: "Whisper",
   style_touch: "Touch",
   style_celebrate: "Celebrate",
+  corner: "Ornament position",
+  corner_hint: "Where the menorah, lantern or moon sits; snow, stars and lights stay along the top.",
+  corner_bottom_right: "Bottom right corner",
+  corner_bottom_left: "Bottom left corner",
+  corner_top_right: "Top right, under the header",
   surfaces: "Show decorations on",
   surfaces_hint: "Emby, Plex and Vela get the seasonal collections instead.",
   surface_console: "Ether console",
@@ -120,6 +125,14 @@ const schema = {
           hint: "$t:style_hint",
           default: "touch",
           options: ["whisper", "touch", "celebrate"].map((v) => ({ value: v, label: `$t:style_${v}` })),
+        },
+        {
+          key: "corner",
+          kind: "select",
+          label: "$t:corner",
+          hint: "$t:corner_hint",
+          default: "bottom-right",
+          options: corners.map((v) => ({ value: v, label: `$t:corner_${v.replace(/-/g, "_")}` })),
         },
         {
           key: "surfaces",
