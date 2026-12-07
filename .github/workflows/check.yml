@@ -144,3 +144,60 @@ jobs:
           path: |
             ${{ runner.temp }}/*.etherpkg
             ${{ runner.temp }}/community.october.halloween.yaml
+
+  cornhub:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # An Ether without library.when: the library shows all year and plays only on April 1.
+          - ether_repo: braedonsaunders/ether
+            ether_ref: v0.3.32
+          # library.when is proposed upstream; until it lands this runs against the fork.
+          - ether_repo: EsmailELBoBDev2/ether
+            ether_ref: library-when
+            package: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Plugin tests
+        run: deno test -A tests/cornhub/
+      - name: The shipped bundle is the source
+        run: cmp cornhub/src/plugin.js cornhub/dist/plugin.js
+      - name: Fetch Ether
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ matrix.ether_repo }}
+          ref: ${{ matrix.ether_ref }}
+          path: .ether
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: .ether/go.mod
+          cache-dependency-path: .ether/go.sum
+      - name: Build the Ether CLI
+        working-directory: .ether
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          CGO_ENABLED=0 go build -o "$RUNNER_TEMP/bin/ether" ./cmd/ether
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Conformance check
+        run: |
+          cp -r cornhub "$RUNNER_TEMP/cornhub"
+          ether plugin check "$RUNNER_TEMP/cornhub"
+      - name: Package
+        if: matrix.package
+        run: |
+          v=$(jq -r .version cornhub/manifest.json)
+          ether plugin pack -o "$RUNNER_TEMP/community.cornhub-$v.etherpkg" "$RUNNER_TEMP/cornhub"
+          ether plugin publish --url "https://github.com/EsmailELBoBDev2/ether-community-plugins/releases/download/community.cornhub-v$v/community.cornhub-$v.etherpkg" "$RUNNER_TEMP/cornhub" > "$RUNNER_TEMP/community.cornhub.yaml"
+          ls -la "$RUNNER_TEMP"/*.etherpkg "$RUNNER_TEMP"/*.yaml
+      - uses: actions/upload-artifact@v4
+        if: matrix.package
+        with:
+          name: cornhub-package
+          path: |
+            ${{ runner.temp }}/*.etherpkg
+            ${{ runner.temp }}/community.cornhub.yaml
