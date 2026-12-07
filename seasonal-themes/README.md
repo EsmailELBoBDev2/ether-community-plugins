@@ -6,7 +6,7 @@ Holiday and birthday decorations for Ether, a short greeting once a day, and a m
 
 - **Decorations.** On the day, the Ether console, the viewer portal (`/ether/me`) and Jellyfin Web get a light seasonal touch: string lights for Christmas, lanterns for Ramadan, diyas for Diwali, balloons for a birthday. They never cover a button, they hide while a video plays, and they stand still for people who ask their system for reduced motion.
 - **Greetings.** The first time someone opens Ether that day: "Happy Diwali!", "Eid Mubarak!". Silo shows it on its sign-in screen.
-- **Collections.** A movie and a TV collection per occasion, built from a TMDB keyword. Every app (Plex, Emby, Jellyfin, Vela, Silo) shows them in Collections only while the occasion lasts.
+- **Collections.** A movie collection per occasion, and a TV collection where TMDB tags shows for it, built from pinned TMDB keywords. Every app (Plex, Emby, Jellyfin, Vela, Silo) shows them in Collections only while the occasion lasts.
 - **Birthdays.** Ether's birthday (19 October, its first commit), this server's birthday (the day Ether was set up), and any people you add. A birthday beats every other occasion on its day, and can be shown to one viewer only.
 
 ## Occasions
@@ -27,8 +27,8 @@ Moving and lunar dates come from Ether's own calendar.
 - **General:** decoration style (Whisper, Touch, Celebrate), where decorations show, daily greetings, seasonal collections.
 - **One group per category:** a switch for the whole group and a list to untick single occasions.
 - **Birthdays:** Ether's and the server's birthdays, and a list of people (name, MM-DD date, optionally one viewer).
-- **Change an occasion:** rename it, move its dates, or give it your own colour, greeting, collection keyword or CSS.
-- **Your own occasions:** a name and dates, then optionally a starting look, colour, greeting, keyword and CSS.
+- **Change an occasion:** rename it, move its dates, or give it your own colour, greeting, collection keywords or CSS.
+- **Your own occasions:** a name and dates, then optionally a starting look, colour, greeting, keywords and CSS.
 
 ### Writing CSS
 
