@@ -132,3 +132,15 @@ jobs:
           cp -r seasonal-themes "$RUNNER_TEMP/seasonal-themes"
           rm -rf "$RUNNER_TEMP/seasonal-themes/tools"
           ether plugin check "$RUNNER_TEMP/seasonal-themes"
+      - name: Package
+        run: |
+          v=$(jq -r .version seasonal-themes/manifest.json)
+          ether plugin pack -o "$RUNNER_TEMP/community.october.halloween-$v.etherpkg" "$RUNNER_TEMP/seasonal-themes"
+          ether plugin publish --url "https://github.com/EsmailELBoBDev2/ether-community-plugins/releases/download/community.october.halloween-v$v/community.october.halloween-$v.etherpkg" "$RUNNER_TEMP/seasonal-themes" > "$RUNNER_TEMP/community.october.halloween.yaml"
+          ls -la "$RUNNER_TEMP"/*.etherpkg "$RUNNER_TEMP"/*.yaml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: seasonal-themes-package
+          path: |
+            ${{ runner.temp }}/*.etherpkg
+            ${{ runner.temp }}/community.october.halloween.yaml
