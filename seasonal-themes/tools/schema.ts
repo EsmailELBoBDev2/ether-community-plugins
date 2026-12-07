@@ -51,8 +51,8 @@ const strings: Record<string, string> = {
   ether_birthday_hint: "19 October, the day Ether's first commit was made.",
   server_birthday: "This server's birthday",
   server_birthday_hint: "The day Ether was first set up on this server, every year.",
-  mascot_birthday: "Esmail EL BoB's birthday",
-  mascot_birthday_hint: "10 April, the birthday of Ether's Discord mascot. Always on.",
+  mascot_birthday: "Birthday of the mascot, Esmail EL BoB",
+  mascot_birthday_hint: "10 April, the birthday of Ether's Discord mascot, and always on.",
   people: "People",
   people_hint: "Add a birthday with a name and a date such as 04-10.",
   people_add: "Add a birthday",
@@ -89,7 +89,7 @@ const strings: Record<string, string> = {
   occ_birthday: "Birthday",
   occ_ether_birthday: "Ether's birthday",
   occ_server_birthday: "Server birthday",
-  occ_esmail_el_bob_birthday: "Esmail EL BoB's birthday",
+  occ_esmail_el_bob_birthday: "Birthday of the mascot, Esmail EL BoB",
 };
 
 for (const c of categories) {
