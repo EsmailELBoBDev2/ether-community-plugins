@@ -23,6 +23,7 @@ var __plugin = (() => {
     buildOccasions: () => buildOccasions,
     collectionPlans: () => collectionPlans,
     handle: () => handle,
+    keywordList: () => keywordList,
     parseDates: () => parseDates,
     validate: () => validate
   });
@@ -381,6 +382,7 @@ var __plugin = (() => {
   var decorationIds = Object.keys(decorations);
 
   // seasonal-themes/src/occasions.ts
+  var kw = (id, name) => ({ id, name });
   var holiday = (id) => ({ holidays: [id] });
   var yearly = (from, to = from) => ({ dates: [{ from, to, yearly: true }] });
   var categories = [
@@ -392,31 +394,32 @@ var __plugin = (() => {
     { id: "world", title: "Around the world", hint: "Celebrations from other places, such as D\xEDa de Muertos and Nowruz." }
   ];
   var occasions = [
-    { id: "new-year", name: "New Year", category: "seasons", when: holiday("new-year"), priority: 30, greeting: "Happy New Year!", keyword: "new year's eve" },
-    { id: "valentines", name: "Valentine's Day", category: "seasons", when: holiday("valentines"), priority: 20, greeting: "Happy Valentine's Day!", keyword: "valentine's day" },
-    { id: "st-patricks", name: "St Patrick's day", category: "seasons", when: yearly("03-15", "03-17"), priority: 20, greeting: "Happy St Patrick's Day!", keyword: "st. patrick's day" },
-    { id: "carnival", name: "Carnival", category: "seasons", when: holiday("carnival"), priority: 20, greeting: "Happy Carnival!", keyword: "carnival" },
-    { id: "halloween", name: "Halloween", category: "seasons", when: holiday("halloween"), priority: 10, greeting: "Happy Halloween!", keyword: "halloween" },
-    { id: "thanksgiving-us", name: "Thanksgiving (US)", category: "seasons", when: holiday("thanksgiving-us"), priority: 20, greeting: "Happy Thanksgiving!", keyword: "thanksgiving" },
-    { id: "thanksgiving-ca", name: "Thanksgiving (Canada)", category: "seasons", when: holiday("thanksgiving-ca"), priority: 20, greeting: "Happy Thanksgiving!", keyword: "thanksgiving" },
-    { id: "christmas", name: "Christmas", category: "christian", when: holiday("christmas"), priority: 10, greeting: "Merry Christmas!", keyword: "christmas" },
-    { id: "easter", name: "Easter", category: "christian", when: holiday("easter"), priority: 20, greeting: "Happy Easter!", keyword: "easter" },
-    { id: "easter-orthodox", name: "Orthodox Easter", category: "christian", when: holiday("easter-orthodox"), priority: 20, greeting: "Happy Easter!", keyword: "easter" },
-    { id: "hanukkah", name: "Hanukkah", category: "jewish", when: holiday("hanukkah"), priority: 20, greeting: "Happy Hanukkah!", keyword: "hanukkah" },
-    { id: "passover", name: "Passover", category: "jewish", when: holiday("passover"), priority: 20, greeting: "Happy Passover!", keyword: "passover" },
-    { id: "rosh-hashanah", name: "Rosh Hashanah", category: "jewish", when: holiday("rosh-hashanah"), priority: 20, greeting: "Shana tova!", keyword: "rosh hashanah" },
-    { id: "ramadan", name: "Ramadan", category: "islamic", when: holiday("ramadan"), priority: 10, greeting: "Ramadan Kareem!", keyword: "ramadan" },
-    { id: "eid-al-fitr", name: "Eid al-Fitr", category: "islamic", when: holiday("eid-al-fitr"), priority: 20, greeting: "Eid Mubarak!", keyword: "eid" },
-    { id: "eid-al-adha", name: "Eid al-Adha", category: "islamic", when: holiday("eid-al-adha"), priority: 20, greeting: "Eid Mubarak!", keyword: "hajj" },
-    { id: "lunar-new-year", name: "Lunar new year", category: "asian", when: holiday("lunar-new-year"), priority: 20, greeting: "Happy Lunar New Year!", keyword: "chinese new year" },
-    { id: "mid-autumn", name: "Mid-Autumn Festival", category: "asian", when: holiday("mid-autumn"), priority: 20, greeting: "Happy Mid-Autumn Festival!", keyword: "mid-autumn festival" },
-    { id: "diwali", name: "Diwali", category: "asian", when: holiday("diwali"), priority: 20, greeting: "Happy Diwali!", keyword: "diwali" },
-    { id: "holi", name: "Holi", category: "asian", when: holiday("holi"), priority: 20, greeting: "Happy Holi!", keyword: "holi" },
-    { id: "vesak", name: "Vesak", category: "asian", when: holiday("vesak"), priority: 20, greeting: "Happy Vesak!", keyword: "buddhism" },
-    { id: "dia-de-muertos", name: "D\xEDa de Muertos", category: "world", when: holiday("dia-de-muertos"), priority: 20, greeting: "Feliz D\xEDa de Muertos!", keyword: "day of the dead" },
-    { id: "nowruz", name: "Nowruz", category: "world", when: holiday("nowruz"), priority: 20, greeting: "Happy Nowruz!", keyword: "nowruz" }
+    { id: "new-year", name: "New Year", category: "seasons", when: holiday("new-year"), priority: 30, greeting: "Happy New Year!", movies: [kw(613, "new year's eve")], tv: [kw(613, "new year's eve")] },
+    { id: "valentines", name: "Valentine's Day", category: "seasons", when: holiday("valentines"), priority: 20, greeting: "Happy Valentine's Day!", movies: [kw(160404, "valentine's day")], tv: [kw(160404, "valentine's day")] },
+    { id: "st-patricks", name: "St Patrick's day", category: "seasons", when: yearly("03-15", "03-17"), priority: 20, greeting: "Happy St Patrick's Day!", movies: [kw(209352, "st. patrick's day"), kw(10310, "leprechaun")], tv: [] },
+    { id: "carnival", name: "Carnival", category: "seasons", when: holiday("carnival"), priority: 20, greeting: "Happy Carnival!", movies: [kw(3473, "carnival")], tv: [kw(3473, "carnival")] },
+    { id: "halloween", name: "Halloween", category: "seasons", when: holiday("halloween"), priority: 10, greeting: "Happy Halloween!", movies: [kw(3335, "halloween")], tv: [kw(3335, "halloween")] },
+    { id: "thanksgiving-us", name: "Thanksgiving (US)", category: "seasons", when: holiday("thanksgiving-us"), priority: 20, greeting: "Happy Thanksgiving!", movies: [kw(4543, "thanksgiving")], tv: [kw(4543, "thanksgiving")] },
+    { id: "thanksgiving-ca", name: "Thanksgiving (Canada)", category: "seasons", when: holiday("thanksgiving-ca"), priority: 20, greeting: "Happy Thanksgiving!", movies: [kw(4543, "thanksgiving")], tv: [kw(4543, "thanksgiving")] },
+    { id: "christmas", name: "Christmas", category: "christian", when: holiday("christmas"), priority: 10, greeting: "Merry Christmas!", movies: [kw(207317, "christmas")], tv: [kw(207317, "christmas")] },
+    { id: "easter", name: "Easter", category: "christian", when: holiday("easter"), priority: 20, greeting: "Happy Easter!", movies: [kw(9921, "easter")], tv: [kw(9921, "easter")] },
+    { id: "easter-orthodox", name: "Orthodox Easter", category: "christian", when: holiday("easter-orthodox"), priority: 20, greeting: "Happy Easter!", movies: [kw(9921, "easter")], tv: [kw(9921, "easter")] },
+    { id: "hanukkah", name: "Hanukkah", category: "jewish", when: holiday("hanukkah"), priority: 20, greeting: "Happy Hanukkah!", movies: [kw(7328, "hanukkah"), kw(272884, "chanukah")], tv: [] },
+    { id: "passover", name: "Passover", category: "jewish", when: holiday("passover"), priority: 20, greeting: "Happy Passover!", movies: [kw(194195, "passover"), kw(380872, "seder")], tv: [] },
+    { id: "rosh-hashanah", name: "Rosh Hashanah", category: "jewish", when: holiday("rosh-hashanah"), priority: 20, greeting: "Shana tova!", movies: [kw(209053, "rosh hashanah"), kw(361469, "yom kippur"), kw(297738, "sukkot")], tv: [] },
+    { id: "ramadan", name: "Ramadan", category: "islamic", when: holiday("ramadan"), priority: 10, greeting: "Ramadan Kareem!", movies: [kw(297545, "ramadan")], tv: [kw(297545, "ramadan")] },
+    { id: "eid-al-fitr", name: "Eid al-Fitr", category: "islamic", when: holiday("eid-al-fitr"), priority: 20, greeting: "Eid Mubarak!", movies: [kw(335160, "eid al-fitr"), kw(298810, "eid"), kw(298809, "eid mubarak")], tv: [] },
+    { id: "eid-al-adha", name: "Eid al-Adha", category: "islamic", when: holiday("eid-al-adha"), priority: 20, greeting: "Eid Mubarak!", movies: [kw(280047, "eid al-adha"), kw(230253, "hajj"), kw(230252, "mecca")], tv: [] },
+    { id: "lunar-new-year", name: "Lunar new year", category: "asian", when: holiday("lunar-new-year"), priority: 20, greeting: "Happy Lunar New Year!", movies: [kw(250496, "chinese new year"), kw(356063, "lunar new year"), kw(373453, "spring festival")], tv: [kw(250496, "chinese new year"), kw(356063, "lunar new year"), kw(373453, "spring festival")] },
+    { id: "mid-autumn", name: "Mid-Autumn Festival", category: "asian", when: holiday("mid-autumn"), priority: 20, greeting: "Happy Mid-Autumn Festival!", movies: [kw(367813, "moon festival"), kw(206911, "moon cakes")], tv: [] },
+    { id: "diwali", name: "Diwali", category: "asian", when: holiday("diwali"), priority: 20, greeting: "Happy Diwali!", movies: [kw(289363, "diwali"), kw(373142, "diwali festival")], tv: [] },
+    { id: "holi", name: "Holi", category: "asian", when: holiday("holi"), priority: 20, greeting: "Happy Holi!", movies: [kw(382845, "holi"), kw(279515, "festival of colors")], tv: [] },
+    { id: "vesak", name: "Vesak", category: "asian", when: holiday("vesak"), priority: 20, greeting: "Happy Vesak!", movies: [kw(384678, "siddhartha gautama"), kw(5722, "buddha")], tv: [kw(384678, "siddhartha gautama"), kw(5722, "buddha")] },
+    { id: "dia-de-muertos", name: "D\xEDa de Muertos", category: "world", when: holiday("dia-de-muertos"), priority: 20, greeting: "Feliz D\xEDa de Muertos!", movies: [kw(209789, "day of the dead"), kw(322048, "dia de los muertos")], tv: [] },
+    { id: "nowruz", name: "Nowruz", category: "world", when: holiday("nowruz"), priority: 20, greeting: "Happy Nowruz!", movies: [], tv: [] }
   ];
   var ETHER_BIRTHDAY = { date: "10-19", since: 2026 };
+  var BIRTHDAY_KEYWORDS = [kw(1421, "birthday")];
   var PRIORITY = { person: 100, ether: 90, server: 80, custom: 40 };
 
   // seasonal-themes/src/plugin.ts
@@ -482,6 +485,17 @@ var __plugin = (() => {
     const d = decorations[id] ?? decorations["birthday"];
     return { accent: d.accent, css: d.css(s.style, s.corner) };
   }
+  function keywordList(text) {
+    const seen = /* @__PURE__ */ new Set();
+    const out = [];
+    for (const part of text.split(",")) {
+      const name = part.trim().toLowerCase().slice(0, 60);
+      if (!name || seen.has(name)) continue;
+      seen.add(name);
+      out.push({ name });
+    }
+    return out.slice(0, 8);
+  }
   function customized(o, s, key) {
     const row = s.customize.find((r) => str(r.occasion) === key);
     if (!row) return o;
@@ -492,14 +506,18 @@ var __plugin = (() => {
     if (HEX.test(str(row.accent))) out.accent = str(row.accent);
     if (str(row.greeting)) out.greeting = str(row.greeting);
     if (str(row.css)) out.css = String(row.css);
-    if (str(row.keyword)) out.keyword = str(row.keyword);
+    const own = keywordList(str(row.keyword));
+    if (own.length) {
+      out.movies = own;
+      out.tv = own;
+    }
     return out;
   }
   function buildOccasions(s, installedAt, now = /* @__PURE__ */ new Date()) {
     const out = [];
     for (const o of occasions) {
       if (!s.enabled.has(o.id)) continue;
-      out.push(customized({ id: o.id, name: o.name, when: o.when, priority: o.priority, ...look(o.look ?? o.id, s), greeting: o.greeting, keyword: o.keyword }, s, o.id));
+      out.push(customized({ id: o.id, name: o.name, when: o.when, priority: o.priority, ...look(o.look ?? o.id, s), greeting: o.greeting, movies: o.movies, tv: o.tv }, s, o.id));
     }
     const year = now.getFullYear();
     if (s.etherBirthday && year > ETHER_BIRTHDAY.since) {
@@ -512,7 +530,8 @@ var __plugin = (() => {
         ...base,
         greeting: "Happy {ordinal} birthday, Ether!",
         since: ETHER_BIRTHDAY.since,
-        keyword: "birthday"
+        movies: BIRTHDAY_KEYWORDS,
+        tv: BIRTHDAY_KEYWORDS
       }, s, "ether-birthday"));
     }
     const installed = /^(\d{4})-(\d{2}-\d{2})$/.exec(installedAt);
@@ -525,7 +544,8 @@ var __plugin = (() => {
         ...look("server-birthday", s),
         greeting: "This server turns {years} today. Happy birthday!",
         since: Number(installed[1]),
-        keyword: "birthday"
+        movies: BIRTHDAY_KEYWORDS,
+        tv: BIRTHDAY_KEYWORDS
       }, s, "server-birthday"));
     }
     s.birthdays.forEach((r, i) => {
@@ -540,7 +560,8 @@ var __plugin = (() => {
         priority: PRIORITY.person,
         ...look("birthday", s),
         greeting: `Happy birthday, ${name}!`,
-        keyword: "birthday"
+        movies: BIRTHDAY_KEYWORDS,
+        tv: BIRTHDAY_KEYWORDS
       }, s, "birthday");
       person.name = `${name}'s birthday`;
       person.when = when;
@@ -565,7 +586,8 @@ var __plugin = (() => {
         accent: HEX.test(str(r.accent)) ? str(r.accent) : base.accent,
         css: str(r.css) ? String(r.css) : base.css,
         greeting: str(r.greeting) || `Happy ${name}!`,
-        keyword: str(r.keyword)
+        movies: keywordList(str(r.keyword)),
+        tv: keywordList(str(r.keyword))
       });
     });
     if (!s.greetings) for (const o of out) o.greeting = "";
@@ -580,7 +602,7 @@ var __plugin = (() => {
     const list = buildOccasions(s, query(req, "installedAt"));
     return {
       surfaces: s.surfaces,
-      occasions: list.map(({ keyword: _k, ...o }) => o)
+      occasions: list.map(({ movies: _m, tv: _t, ...o }) => o)
     };
   }
   function validate(raw) {
@@ -620,7 +642,7 @@ var __plugin = (() => {
   function collectionPlans(list, active) {
     const plans = /* @__PURE__ */ new Map();
     for (const o of list) {
-      if (!o.keyword) continue;
+      if (!o.movies?.length && !o.tv?.length) continue;
       const birthday = o.id.startsWith("birthday-") || o.id === "ether-birthday" || o.id === "server-birthday";
       const key = birthday ? "birthday" : o.id;
       const prev = plans.get(key);
@@ -629,19 +651,21 @@ var __plugin = (() => {
         prev.active = prev.active || on;
         continue;
       }
-      plans.set(key, { key, name: birthday ? "Birthday" : o.name, keyword: o.keyword, accent: o.accent, active: on });
+      plans.set(key, { key, name: birthday ? "Birthday" : o.name, movies: o.movies ?? [], tv: o.tv ?? [], accent: o.accent, active: on });
     }
     return [...plans.values()];
   }
+  var keywordsOf = (plan, media) => media === "movie" ? plan.movies : plan.tv;
   function upsert(plan, media, show) {
     const id = `seasonal-${plan.key}-${media === "movie" ? "movies" : "tv"}`;
+    const keywords = keywordsOf(plan, media);
     const spec = {
       id,
       name: `${plan.name} ${media === "movie" ? "movies" : "TV"}`,
-      description: `Seasonal Themes: titles tagged "${plan.keyword}" on TMDB. Apps show it only while ${plan.name} lasts.`,
+      description: `Seasonal Themes: titles tagged ${keywords.map((k) => `"${k.name}"`).join(" or ")} on TMDB. Apps show it only while ${plan.name} lasts.`,
       mediaType: media,
-      sources: [{ kind: "tmdbKeyword", label: plan.keyword }],
-      match: "all",
+      sources: keywords.map((k) => k.id ? { kind: "tmdbKeyword", id: k.id, label: k.name } : { kind: "tmdbKeyword", label: k.name }),
+      match: "any",
       rules: [],
       exclude: [],
       sort: "popularity",
@@ -670,9 +694,11 @@ var __plugin = (() => {
   function syncCollections(all) {
     const s = readSettings();
     const plans = collectionPlans(buildOccasions(s, kvInstalledAt()), isActive);
-    let changed = 0;
+    let changed = 0, total = 0;
     for (const plan of plans) {
       for (const media of ["movie", "show"]) {
+        if (!keywordsOf(plan, media).length) continue;
+        total++;
         const id = `seasonal-${plan.key}-${media === "movie" ? "movies" : "tv"}`;
         let exists = false;
         try {
@@ -684,7 +710,7 @@ var __plugin = (() => {
         if (upsert(plan, media, s.collections && plan.active)) changed++;
       }
     }
-    return { changed, total: plans.length * 2 };
+    return { changed, total };
   }
   function kvInstalledAt() {
     try {

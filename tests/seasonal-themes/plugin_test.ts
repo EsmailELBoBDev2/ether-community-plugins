@@ -92,7 +92,8 @@ Deno.test("collections: the schedule shows only what is on, and writes only chan
   const names = upserts.map((u) => u.id);
   assertEquals(names, ["seasonal-christmas-movies", "seasonal-christmas-tv"]);
   assertEquals(upserts[0].browseInApps, true);
-  assertEquals((upserts[0].sources as any[])[0], { kind: "tmdbKeyword", label: "christmas" });
+  assertEquals(upserts[0].sources, [{ kind: "tmdbKeyword", id: 207317, label: "christmas" }]);
+  assertEquals(upserts[0].match, "any");
   assertEquals(upserts[1].mediaType, "show");
   handle({ method: "POST", path: "/ether/job/collections" });
   assertEquals(upserts.length, 2, "unchanged collections are not rewritten");
@@ -115,4 +116,18 @@ Deno.test("ornaments sit in the chosen corner, not over the page under the heade
     assert(decorations[id].css("touch", "bottom-left").includes("left: clamp("), `${id} ignores bottom-left`);
     assert(decorations[id].css("touch", "top-right").includes("var(--season-top"), `${id} ignores top-right`);
   }
+});
+
+Deno.test("collections: no empty TV collections, pinned ids, and your own keywords", () => {
+  const { upserts } = fakeEther({ customize: [{ occasion: "christmas", keyword: "Santa Claus, christmas eve, santa claus" }] }, () => false);
+  handle({ method: "POST", path: "/ether/action/syncCollections" });
+  const ids = new Set(upserts.map((u) => u.id));
+  assert(ids.has("seasonal-hanukkah-movies"));
+  assert(!ids.has("seasonal-hanukkah-tv"), "TMDB tags no Hanukkah shows");
+  assert(!ids.has("seasonal-nowruz-movies") && !ids.has("seasonal-nowruz-tv"), "TMDB tags nothing for Nowruz");
+  const vesak = upserts.find((u) => u.id === "seasonal-vesak-movies")!;
+  assertEquals((vesak.sources as any[]).map((s) => s.id), [384678, 5722]);
+  const christmas = upserts.find((u) => u.id === "seasonal-christmas-tv")!;
+  assertEquals(christmas.sources, [{ kind: "tmdbKeyword", label: "santa claus" }, { kind: "tmdbKeyword", label: "christmas eve" }]);
+  for (const u of upserts) assert((u.sources as any[]).length > 0, `${u.id} has no keywords`);
 });

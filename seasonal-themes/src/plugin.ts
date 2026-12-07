@@ -5,7 +5,7 @@
 // Silo's sign-in. A schedule keeps a movie and a TV collection per occasion,
 // shown in the apps only while the occasion lasts.
 import { corners, decorations, type Corner, type Style } from "./decorations.ts";
-import { categories, ETHER_BIRTHDAY, occasions, PRIORITY, type When } from "./occasions.ts";
+import { BIRTHDAY_KEYWORDS, categories, ETHER_BIRTHDAY, type Keyword, occasions, PRIORITY, type When } from "./occasions.ts";
 
 declare const ether: any;
 
@@ -36,8 +36,9 @@ export type SeasonOccasion = {
   greeting?: string;
   since?: number;
   viewers?: number[];
-  /** Plugin-side only: the collection keyword (stripped from the route reply). */
-  keyword?: string;
+  /** Plugin-side only (stripped from the route reply): collection keywords. */
+  movies?: Keyword[];
+  tv?: Keyword[];
 };
 
 const ok = (body: unknown) => ({ status: 200, body });
@@ -111,6 +112,19 @@ function look(id: string, s: Settings) {
   return { accent: d.accent, css: d.css(s.style, s.corner) };
 }
 
+/** "christmas, santa claus" typed in settings: each name is looked up on TMDB. */
+export function keywordList(text: string): Keyword[] {
+  const seen = new Set<string>();
+  const out: Keyword[] = [];
+  for (const part of text.split(",")) {
+    const name = part.trim().toLowerCase().slice(0, 60);
+    if (!name || seen.has(name)) continue;
+    seen.add(name);
+    out.push({ name });
+  }
+  return out.slice(0, 8);
+}
+
 /** Applies a "Change an occasion" row on top of an occasion. */
 function customized(o: SeasonOccasion, s: Settings, key: string): SeasonOccasion {
   const row = s.customize.find((r) => str(r.occasion) === key);
@@ -122,7 +136,11 @@ function customized(o: SeasonOccasion, s: Settings, key: string): SeasonOccasion
   if (HEX.test(str(row.accent))) out.accent = str(row.accent);
   if (str(row.greeting)) out.greeting = str(row.greeting);
   if (str(row.css)) out.css = String(row.css);
-  if (str(row.keyword)) out.keyword = str(row.keyword);
+  const own = keywordList(str(row.keyword));
+  if (own.length) {
+    out.movies = own;
+    out.tv = own;
+  }
   return out;
 }
 
@@ -131,14 +149,14 @@ export function buildOccasions(s: Settings, installedAt: string, now = new Date(
   const out: SeasonOccasion[] = [];
   for (const o of occasions) {
     if (!s.enabled.has(o.id)) continue;
-    out.push(customized({ id: o.id, name: o.name, when: o.when, priority: o.priority, ...look(o.look ?? o.id, s), greeting: o.greeting, keyword: o.keyword }, s, o.id));
+    out.push(customized({ id: o.id, name: o.name, when: o.when, priority: o.priority, ...look(o.look ?? o.id, s), greeting: o.greeting, movies: o.movies, tv: o.tv }, s, o.id));
   }
   const year = now.getFullYear();
   if (s.etherBirthday && year > ETHER_BIRTHDAY.since) {
     const base = look("ether-birthday", s);
     out.push(customized({
       id: "ether-birthday", name: "Ether's birthday", when: parseDates(ETHER_BIRTHDAY.date)!, priority: PRIORITY.ether,
-      ...base, greeting: "Happy {ordinal} birthday, Ether!", since: ETHER_BIRTHDAY.since, keyword: "birthday",
+      ...base, greeting: "Happy {ordinal} birthday, Ether!", since: ETHER_BIRTHDAY.since, movies: BIRTHDAY_KEYWORDS, tv: BIRTHDAY_KEYWORDS,
     }, s, "ether-birthday"));
   }
   const installed = /^(\d{4})-(\d{2}-\d{2})$/.exec(installedAt);
@@ -146,7 +164,7 @@ export function buildOccasions(s: Settings, installedAt: string, now = new Date(
     out.push(customized({
       id: "server-birthday", name: "Server birthday", when: parseDates(installed[2])!, priority: PRIORITY.server,
       ...look("server-birthday", s), greeting: "This server turns {years} today. Happy birthday!",
-      since: Number(installed[1]), keyword: "birthday",
+      since: Number(installed[1]), movies: BIRTHDAY_KEYWORDS, tv: BIRTHDAY_KEYWORDS,
     }, s, "server-birthday"));
   }
   s.birthdays.forEach((r, i) => {
@@ -156,7 +174,7 @@ export function buildOccasions(s: Settings, installedAt: string, now = new Date(
     const viewer = Number(r.viewer);
     const person = customized({
       id: `birthday-${i + 1}`, name: `${name}'s birthday`, when, priority: PRIORITY.person,
-      ...look("birthday", s), greeting: `Happy birthday, ${name}!`, keyword: "birthday",
+      ...look("birthday", s), greeting: `Happy birthday, ${name}!`, movies: BIRTHDAY_KEYWORDS, tv: BIRTHDAY_KEYWORDS,
     }, s, "birthday");
     person.name = `${name}'s birthday`;
     person.when = when;
@@ -178,7 +196,8 @@ export function buildOccasions(s: Settings, installedAt: string, now = new Date(
       accent: HEX.test(str(r.accent)) ? str(r.accent) : base.accent,
       css: str(r.css) ? String(r.css) : base.css,
       greeting: str(r.greeting) || `Happy ${name}!`,
-      keyword: str(r.keyword),
+      movies: keywordList(str(r.keyword)),
+      tv: keywordList(str(r.keyword)),
     });
   });
   if (!s.greetings) for (const o of out) o.greeting = "";
@@ -195,7 +214,7 @@ function seasonsReply(req: Req) {
   const list = buildOccasions(s, query(req, "installedAt"));
   return {
     surfaces: s.surfaces,
-    occasions: list.map(({ keyword: _k, ...o }) => o),
+    occasions: list.map(({ movies: _m, tv: _t, ...o }) => o),
   };
 }
 
@@ -240,13 +259,13 @@ function hash(s: string): string {
   return h.toString(36);
 }
 
-type CollectionPlan = { key: string; name: string; keyword: string; accent?: string; active: boolean };
+type CollectionPlan = { key: string; name: string; movies: Keyword[]; tv: Keyword[]; accent?: string; active: boolean };
 
 /** One movie and one TV collection per occasion; birthdays share one pair. */
 export function collectionPlans(list: SeasonOccasion[], active: (w: When) => boolean): CollectionPlan[] {
   const plans = new Map<string, CollectionPlan>();
   for (const o of list) {
-    if (!o.keyword) continue;
+    if (!o.movies?.length && !o.tv?.length) continue;
     const birthday = o.id.startsWith("birthday-") || o.id === "ether-birthday" || o.id === "server-birthday";
     const key = birthday ? "birthday" : o.id;
     const prev = plans.get(key);
@@ -255,20 +274,23 @@ export function collectionPlans(list: SeasonOccasion[], active: (w: When) => boo
       prev.active = prev.active || on;
       continue;
     }
-    plans.set(key, { key, name: birthday ? "Birthday" : o.name, keyword: o.keyword, accent: o.accent, active: on });
+    plans.set(key, { key, name: birthday ? "Birthday" : o.name, movies: o.movies ?? [], tv: o.tv ?? [], accent: o.accent, active: on });
   }
   return [...plans.values()];
 }
 
+const keywordsOf = (plan: CollectionPlan, media: "movie" | "show") => (media === "movie" ? plan.movies : plan.tv);
+
 function upsert(plan: CollectionPlan, media: "movie" | "show", show: boolean): boolean {
   const id = `seasonal-${plan.key}-${media === "movie" ? "movies" : "tv"}`;
+  const keywords = keywordsOf(plan, media);
   const spec = {
     id,
     name: `${plan.name} ${media === "movie" ? "movies" : "TV"}`,
-    description: `Seasonal Themes: titles tagged "${plan.keyword}" on TMDB. Apps show it only while ${plan.name} lasts.`,
+    description: `Seasonal Themes: titles tagged ${keywords.map((k) => `"${k.name}"`).join(" or ")} on TMDB. Apps show it only while ${plan.name} lasts.`,
     mediaType: media,
-    sources: [{ kind: "tmdbKeyword", label: plan.keyword }],
-    match: "all",
+    sources: keywords.map((k) => (k.id ? { kind: "tmdbKeyword", id: k.id, label: k.name } : { kind: "tmdbKeyword", label: k.name })),
+    match: "any",
     rules: [],
     exclude: [],
     sort: "popularity",
@@ -304,9 +326,11 @@ function upsert(plan: CollectionPlan, media: "movie" | "show", show: boolean): b
 function syncCollections(all: boolean): { changed: number; total: number } {
   const s = readSettings();
   const plans = collectionPlans(buildOccasions(s, kvInstalledAt()), isActive);
-  let changed = 0;
+  let changed = 0, total = 0;
   for (const plan of plans) {
     for (const media of ["movie", "show"] as const) {
+      if (!keywordsOf(plan, media).length) continue;
+      total++;
       const id = `seasonal-${plan.key}-${media === "movie" ? "movies" : "tv"}`;
       let exists = false;
       try {
@@ -318,7 +342,7 @@ function syncCollections(all: boolean): { changed: number; total: number } {
       if (upsert(plan, media, s.collections && plan.active)) changed++;
     }
   }
-  return { changed, total: plans.length * 2 };
+  return { changed, total };
 }
 
 // The schedule has no installedAt query; remember the last one Ether sent.
