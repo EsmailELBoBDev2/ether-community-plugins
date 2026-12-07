@@ -1,0 +1,218 @@
+{
+  "id": "community.cornhub",
+  "name": "CornHub",
+  "version": "0.1.0",
+  "description": "An April Fools' Day library: the corn videos of cornhub.website, a safe-for-work parody site, with their titles, uploaders, thumbnails, views and likes, streamed straight from the site. Ether shows the library only on April 1.",
+  "ether": {
+    "protocol": 1,
+    "kind": "content",
+    "summary": "Corn videos from cornhub.website, only on April Fools' Day",
+    "author": {
+      "name": "Ether community"
+    },
+    "license": "MIT",
+    "icon": "assets/icon.svg",
+    "capabilities": [
+      "catalog_provider",
+      "kind_resolver"
+    ],
+    "runtime": {
+      "kind": "hosted",
+      "entry": "dist/plugin.js",
+      "limits": {
+        "memoryBytes": 67108864,
+        "poolSize": 2
+      }
+    },
+    "permissions": {
+      "network": [
+        "cornhub.website",
+        "cornhub.objectdepot.net"
+      ]
+    },
+    "contributes": {
+      "commands": [
+        {
+          "key": "test",
+          "label": "Test connection",
+          "action": "test"
+        }
+      ],
+      "mediaKinds": [
+        {
+          "key": "cornhub",
+          "label": "CornHub",
+          "media": "video",
+          "levels": [
+            {
+              "key": "video",
+              "label": "Video",
+              "playable": true
+            }
+          ],
+          "fields": [
+            {
+              "key": "model",
+              "label": "Model",
+              "type": "people",
+              "indexed": true
+            },
+            {
+              "key": "quality",
+              "label": "Best quality",
+              "type": "string",
+              "indexed": true
+            },
+            {
+              "key": "duration",
+              "label": "Duration",
+              "type": "duration",
+              "indexed": true
+            },
+            {
+              "key": "views",
+              "label": "Views",
+              "type": "int"
+            },
+            {
+              "key": "likes",
+              "label": "Likes",
+              "type": "int"
+            },
+            {
+              "key": "dislikes",
+              "label": "Dislikes",
+              "type": "int"
+            },
+            {
+              "key": "comments",
+              "label": "Comments",
+              "type": "int"
+            }
+          ],
+          "browse": {
+            "sorts": [
+              "released",
+              "added",
+              "title",
+              "year",
+              "rating"
+            ],
+            "facets": [
+              "model",
+              "quality",
+              "duration"
+            ],
+            "search": true,
+            "searchFields": [
+              "model"
+            ],
+            "liveSearch": false
+          },
+          "library": {
+            "name": "CornHub",
+            "card": "landscape",
+            "dateDisplay": "date",
+            "icon": "assets/icon.svg",
+            "shelves": [
+              {
+                "key": "hot",
+                "label": "Hot corn",
+                "sort": "rating",
+                "direction": "desc"
+              },
+              {
+                "key": "fresh",
+                "label": "Fresh from the farm",
+                "sort": "released",
+                "direction": "desc"
+              }
+            ],
+            "tabs": [
+              {
+                "key": "home",
+                "label": "Home",
+                "kind": "recommended"
+              },
+              {
+                "key": "videos",
+                "label": "Videos",
+                "kind": "library"
+              },
+              {
+                "key": "models",
+                "label": "Models",
+                "kind": "people",
+                "facet": "model",
+                "order": "name"
+              }
+            ],
+            "when": {
+              "dates": [
+                {
+                  "from": "04-01",
+                  "to": "04-01",
+                  "yearly": true
+                }
+              ]
+            }
+          },
+          "present": {
+            "mediaBrowser": {
+              "collectionType": "movies",
+              "itemTypes": {
+                "video": "Movie"
+              }
+            },
+            "plex": {
+              "base": "movie"
+            },
+            "vela": {
+              "type": "movies"
+            },
+            "silo": {
+              "type": "Movie"
+            }
+          },
+          "sync": {
+            "mode": "pull",
+            "refresh": "6h"
+          }
+        }
+      ]
+    },
+    "settings": {
+      "fields": [
+        {
+          "key": "quality",
+          "kind": "select",
+          "label": "Preferred quality",
+          "default": "1080",
+          "hint": "Lower qualities are tried when a video has no copy at this one",
+          "options": [
+            {
+              "label": "4K",
+              "value": "2160"
+            },
+            {
+              "label": "Full HD (1080p)",
+              "value": "1080"
+            },
+            {
+              "label": "HD (720p)",
+              "value": "720"
+            },
+            {
+              "label": "SD (480p)",
+              "value": "480"
+            },
+            {
+              "label": "Low (360p)",
+              "value": "360"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
