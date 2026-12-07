@@ -37,7 +37,7 @@ const strings: Record<string, string> = {
   greetings: "Greet once a day",
   greetings_hint: "Shows a short greeting, such as Happy Diwali, the first time someone opens Ether that day.",
   viewer_choice: "Let viewers turn themes off",
-  viewer_choice_hint: "Viewers can switch all or single themes off for themselves on /ether/me. Jellyfin Web and Silo stay shared.",
+  viewer_choice_hint: "Viewers can switch all or single themes off for themselves on /ether/me, except on Jellyfin Web and Silo.",
   collections: "Seasonal collections",
   collections_hint: "Builds a movie and a TV collection per occasion; apps show them only while the occasion lasts.",
 
