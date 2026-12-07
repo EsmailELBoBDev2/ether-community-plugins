@@ -17,6 +17,7 @@ type Settings = {
   corner: Corner;
   surfaces: string[];
   greetings: boolean;
+  viewerChoice: boolean;
   collections: boolean;
   enabled: Set<string>;
   etherBirthday: boolean;
@@ -78,6 +79,7 @@ function readSettings(extra?: Record<string, unknown>): Settings {
     corner,
     surfaces,
     greetings: bool("greetings", true),
+    viewerChoice: bool("viewerChoice", true),
     collections: bool("collections", true),
     enabled,
     etherBirthday: bool("etherBirthday", true),
@@ -214,6 +216,8 @@ function seasonsReply(req: Req) {
   const list = buildOccasions(s, query(req, "installedAt"));
   return {
     surfaces: s.surfaces,
+    // Ether lets each viewer switch themes off for themselves when this is on.
+    viewerChoice: s.viewerChoice,
     occasions: list.map(({ movies: _m, tv: _t, ...o }) => o),
   };
 }

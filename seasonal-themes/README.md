@@ -24,7 +24,8 @@ Moving and lunar dates come from Ether's own calendar.
 
 ## Settings
 
-- **General:** decoration style (Whisper, Touch, Celebrate), where decorations show, daily greetings, seasonal collections.
+- **General:** decoration style (Whisper, Touch, Celebrate), where decorations show, daily greetings, whether viewers may turn themes off for themselves, seasonal collections.
+- **Viewers choose too:** with "Let viewers turn themes off" on, each viewer can switch every theme, or single occasions, off on their Ether page (`/ether/me`). Jellyfin Web and Silo are shared by everyone, so they keep the server's choice.
 - **One group per category:** a switch for the whole group and a list to untick single occasions.
 - **Birthdays:** Ether's and the server's birthdays, and a list of people (name, MM-DD date, optionally one viewer).
 - **Change an occasion:** rename it, move its dates, or give it your own colour, greeting, collection keywords or CSS.
@@ -48,7 +49,7 @@ Ether draws one full-screen layer, `.ether-season`, that can never be clicked. S
 
 ## Needs
 
-Ether with `contributes.seasons`, the `calendar.active` host call and the `textarea`, `color` and `rows` setting kinds (proposed upstream). Without them the plugin installs nowhere.
+Ether with `contributes.seasons`, the `calendar.active` host call and the `textarea`, `color` and `rows` setting kinds (proposed upstream). Viewer opt-out needs an Ether that reads `viewerChoice`; older ones ignore it. Without them the plugin installs nowhere.
 
 ## Building
 

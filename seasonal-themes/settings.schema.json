@@ -85,6 +85,13 @@
           "default": true
         },
         {
+          "key": "viewerChoice",
+          "kind": "bool",
+          "label": "$t:viewer_choice",
+          "hint": "$t:viewer_choice_hint",
+          "default": true
+        },
+        {
           "key": "collections",
           "kind": "bool",
           "label": "$t:collections",

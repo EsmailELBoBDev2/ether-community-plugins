@@ -36,6 +36,8 @@ const strings: Record<string, string> = {
   surface_silo: "Silo sign-in greeting",
   greetings: "Greet once a day",
   greetings_hint: "Shows a short greeting, such as Happy Diwali, the first time someone opens Ether that day.",
+  viewer_choice: "Let viewers turn themes off",
+  viewer_choice_hint: "Viewers can switch all or single themes off for themselves on /ether/me. Jellyfin Web and Silo stay shared.",
   collections: "Seasonal collections",
   collections_hint: "Builds a movie and a TV collection per occasion; apps show them only while the occasion lasts.",
 
@@ -143,6 +145,7 @@ const schema = {
           options: ["console", "portal", "jellyfin", "silo"].map((v) => ({ value: v, label: `$t:surface_${v}` })),
         },
         { key: "greetings", kind: "bool", label: "$t:greetings", hint: "$t:greetings_hint", default: true },
+        { key: "viewerChoice", kind: "bool", label: "$t:viewer_choice", hint: "$t:viewer_choice_hint", default: true },
         { key: "collections", kind: "bool", label: "$t:collections", hint: "$t:collections_hint", default: true },
       ],
     },

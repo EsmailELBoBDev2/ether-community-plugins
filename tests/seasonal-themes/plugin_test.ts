@@ -31,6 +31,7 @@ Deno.test("the seasons route lists switched-on occasions with their look", () =>
   assertEquals(res.status, 200);
   const body = res.body as { surfaces: string[]; occasions: { id: string; css: string; keyword?: string }[] };
   assertEquals(body.surfaces, ["console", "jellyfin"]);
+  assertEquals((body as { viewerChoice?: boolean }).viewerChoice, true);
   const ids = body.occasions.map((o) => o.id);
   assert(ids.includes("christmas") && ids.includes("diwali"));
   assert(!ids.includes("ramadan") && !ids.includes("holi"), "switched-off occasions are left out");
@@ -44,7 +45,7 @@ Deno.test("the seasons route lists switched-on occasions with their look", () =>
 Deno.test("birthdays, changes and custom occasions", () => {
   fakeEther({});
   const list = buildOccasions({
-    style: "touch", corner: "bottom-right", surfaces: [], greetings: true, collections: true,
+    style: "touch", corner: "bottom-right", surfaces: [], greetings: true, viewerChoice: true, collections: true,
     enabled: new Set(["christmas"]), etherBirthday: true, serverBirthday: false,
     birthdays: [{ name: "Esmail EL BoB", date: "04-10", viewer: 3 }, { name: "No date" }],
     customize: [{ occasion: "christmas", name: "Xmas", dates: "12-20 to 12-26", accent: "#00ff00", css: ".ether-season::before{content:'x'}" }],
@@ -67,7 +68,7 @@ Deno.test("birthdays, changes and custom occasions", () => {
 Deno.test("no greetings when the owner turns them off", () => {
   fakeEther({});
   const list = buildOccasions({
-    style: "whisper", corner: "bottom-right", surfaces: [], greetings: false, collections: true, enabled: new Set(["halloween"]),
+    style: "whisper", corner: "bottom-right", surfaces: [], greetings: false, viewerChoice: true, collections: true, enabled: new Set(["halloween"]),
     etherBirthday: false, serverBirthday: false, birthdays: [], customize: [], custom: [],
   }, "");
   assertEquals(list.map((o) => o.greeting), [""]);
