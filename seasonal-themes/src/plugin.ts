@@ -5,7 +5,7 @@
 // Silo's sign-in. A schedule keeps a movie and a TV collection per occasion,
 // shown in the apps only while the occasion lasts.
 import { corners, decorations, type Corner, type Style } from "./decorations.ts";
-import { BIRTHDAY_KEYWORDS, categories, ETHER_BIRTHDAY, type Keyword, occasions, PRIORITY, type When } from "./occasions.ts";
+import { BIRTHDAY_KEYWORDS, categories, ETHER_BIRTHDAY, type Keyword, MASCOT_BIRTHDAY, occasions, PRIORITY, type When } from "./occasions.ts";
 
 declare const ether: any;
 
@@ -37,6 +37,8 @@ export type SeasonOccasion = {
   greeting?: string;
   since?: number;
   viewers?: number[];
+  /** Always on: Ether shows it to every viewer and lists it as locked. */
+  locked?: boolean;
   /** Plugin-side only (stripped from the route reply): collection keywords. */
   movies?: Keyword[];
   tv?: Keyword[];
@@ -161,6 +163,11 @@ export function buildOccasions(s: Settings, installedAt: string, now = new Date(
       ...base, greeting: "Happy {ordinal} birthday, Ether!", since: ETHER_BIRTHDAY.since, movies: BIRTHDAY_KEYWORDS, tv: BIRTHDAY_KEYWORDS,
     }, s, "ether-birthday"));
   }
+  // Always on, and not open to "Change an occasion".
+  out.push({
+    id: MASCOT_BIRTHDAY.id, name: MASCOT_BIRTHDAY.name, when: parseDates(MASCOT_BIRTHDAY.date)!, priority: PRIORITY.mascot,
+    ...look(MASCOT_BIRTHDAY.id, s), greeting: MASCOT_BIRTHDAY.greeting, locked: true, movies: BIRTHDAY_KEYWORDS, tv: BIRTHDAY_KEYWORDS,
+  });
   const installed = /^(\d{4})-(\d{2}-\d{2})$/.exec(installedAt);
   if (s.serverBirthday && installed && year > Number(installed[1])) {
     out.push(customized({
@@ -270,7 +277,7 @@ export function collectionPlans(list: SeasonOccasion[], active: (w: When) => boo
   const plans = new Map<string, CollectionPlan>();
   for (const o of list) {
     if (!o.movies?.length && !o.tv?.length) continue;
-    const birthday = o.id.startsWith("birthday-") || o.id === "ether-birthday" || o.id === "server-birthday";
+    const birthday = o.id.startsWith("birthday-") || o.id === "ether-birthday" || o.id === "server-birthday" || o.id === MASCOT_BIRTHDAY.id;
     const key = birthday ? "birthday" : o.id;
     const prev = plans.get(key);
     const on = active(o.when);

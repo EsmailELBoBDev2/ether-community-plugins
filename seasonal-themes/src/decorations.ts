@@ -356,9 +356,10 @@ export const decorations: Record<string, Decoration> = {
   },
 };
 
-// Ether's birthday and the server's birthday wear the birthday look in their
-// own colours.
+// Ether's birthday, the server's birthday and Esmail EL BoB's birthday wear
+// the birthday look in their own colours.
 decorations["ether-birthday"] = { accent: "#6ee7df", css: (st, c: Corner = "bottom-right") => decorations.birthday.css(st, c).replace(/#ff8fb1/g, "#6ee7df") };
 decorations["server-birthday"] = { accent: "#b197fc", css: (st, c: Corner = "bottom-right") => decorations.birthday.css(st, c).replace(/#ff8fb1/g, "#b197fc") };
+decorations["esmail-el-bob-birthday"] = { accent: "#ffa94d", css: (st, c: Corner = "bottom-right") => decorations.birthday.css(st, c).replace(/#ff8fb1/g, "#ffa94d") };
 
 export const decorationIds = Object.keys(decorations);

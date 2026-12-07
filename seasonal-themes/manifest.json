@@ -1,7 +1,7 @@
 {
   "id": "community.october.halloween",
   "name": "Seasonal Themes",
-  "version": "2.0.3",
+  "version": "2.0.4",
   "description": "Holiday and birthday decorations for Ether, with daily greetings and seasonal movie and TV collections.",
   "ether": {
     "protocol": 1,

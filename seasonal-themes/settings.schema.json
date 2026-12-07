@@ -373,6 +373,14 @@
           "default": true
         },
         {
+          "key": "mascotBirthday",
+          "kind": "bool",
+          "label": "$t:mascot_birthday",
+          "hint": "$t:mascot_birthday_hint",
+          "default": true,
+          "disabled": true
+        },
+        {
           "key": "birthdays",
           "kind": "rows",
           "label": "$t:people",
@@ -703,6 +711,10 @@
                 {
                   "value": "server-birthday",
                   "label": "$t:occ_server_birthday"
+                },
+                {
+                  "value": "esmail-el-bob-birthday",
+                  "label": "$t:occ_esmail_el_bob_birthday"
                 }
               ]
             },

@@ -379,6 +379,7 @@ var __plugin = (() => {
   };
   decorations["ether-birthday"] = { accent: "#6ee7df", css: (st, c = "bottom-right") => decorations.birthday.css(st, c).replace(/#ff8fb1/g, "#6ee7df") };
   decorations["server-birthday"] = { accent: "#b197fc", css: (st, c = "bottom-right") => decorations.birthday.css(st, c).replace(/#ff8fb1/g, "#b197fc") };
+  decorations["esmail-el-bob-birthday"] = { accent: "#ffa94d", css: (st, c = "bottom-right") => decorations.birthday.css(st, c).replace(/#ff8fb1/g, "#ffa94d") };
   var decorationIds = Object.keys(decorations);
 
   // seasonal-themes/src/occasions.ts
@@ -419,8 +420,9 @@ var __plugin = (() => {
     { id: "nowruz", name: "Nowruz", category: "world", when: holiday("nowruz"), priority: 20, greeting: "Happy Nowruz!", movies: [], tv: [] }
   ];
   var ETHER_BIRTHDAY = { date: "10-19", since: 2026 };
+  var MASCOT_BIRTHDAY = { id: "esmail-el-bob-birthday", date: "04-10", name: "Esmail EL BoB's birthday", greeting: "Happy birthday, Esmail EL BoB!" };
   var BIRTHDAY_KEYWORDS = [kw(1421, "birthday")];
-  var PRIORITY = { person: 100, ether: 90, server: 80, custom: 40 };
+  var PRIORITY = { person: 100, mascot: 95, ether: 90, server: 80, custom: 40 };
 
   // seasonal-themes/src/plugin.ts
   var ok = (body) => ({ status: 200, body });
@@ -535,6 +537,17 @@ var __plugin = (() => {
         tv: BIRTHDAY_KEYWORDS
       }, s, "ether-birthday"));
     }
+    out.push({
+      id: MASCOT_BIRTHDAY.id,
+      name: MASCOT_BIRTHDAY.name,
+      when: parseDates(MASCOT_BIRTHDAY.date),
+      priority: PRIORITY.mascot,
+      ...look(MASCOT_BIRTHDAY.id, s),
+      greeting: MASCOT_BIRTHDAY.greeting,
+      locked: true,
+      movies: BIRTHDAY_KEYWORDS,
+      tv: BIRTHDAY_KEYWORDS
+    });
     const installed = /^(\d{4})-(\d{2}-\d{2})$/.exec(installedAt);
     if (s.serverBirthday && installed && year > Number(installed[1])) {
       out.push(customized({
@@ -646,7 +659,7 @@ var __plugin = (() => {
     const plans = /* @__PURE__ */ new Map();
     for (const o of list) {
       if (!o.movies?.length && !o.tv?.length) continue;
-      const birthday = o.id.startsWith("birthday-") || o.id === "ether-birthday" || o.id === "server-birthday";
+      const birthday = o.id.startsWith("birthday-") || o.id === "ether-birthday" || o.id === "server-birthday" || o.id === MASCOT_BIRTHDAY.id;
       const key = birthday ? "birthday" : o.id;
       const prev = plans.get(key);
       const on = active(o.when);

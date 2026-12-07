@@ -75,7 +75,13 @@ export const occasions: Occasion[] = [
 /** Ether's first commit: 19 October 2026. */
 export const ETHER_BIRTHDAY = { date: "10-19", since: 2026 };
 
+/**
+ * Esmail EL BoB, the mascot of Ether's Discord server, celebrates on
+ * 10 April. It is always on: neither the owner nor a viewer can switch it off.
+ */
+export const MASCOT_BIRTHDAY = { id: "esmail-el-bob-birthday", date: "04-10", name: "Esmail EL BoB's birthday", greeting: "Happy birthday, Esmail EL BoB!" };
+
 /** Birthdays share one collection pair. */
 export const BIRTHDAY_KEYWORDS = [kw(1421, "birthday")];
 
-export const PRIORITY = { person: 100, ether: 90, server: 80, custom: 40 };
+export const PRIORITY = { person: 100, mascot: 95, ether: 90, server: 80, custom: 40 };

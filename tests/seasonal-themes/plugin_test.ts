@@ -71,7 +71,8 @@ Deno.test("no greetings when the owner turns them off", () => {
     style: "whisper", corner: "bottom-right", surfaces: [], greetings: false, viewerChoice: true, collections: true, enabled: new Set(["halloween"]),
     etherBirthday: false, serverBirthday: false, birthdays: [], customize: [], custom: [],
   }, "");
-  assertEquals(list.map((o) => o.greeting), [""]);
+  // Halloween and the always-on Esmail EL BoB's birthday, both silent.
+  assertEquals(list.map((o) => o.greeting), ["", ""]);
 });
 
 Deno.test("configure points at the row and column that is wrong", () => {
@@ -131,4 +132,26 @@ Deno.test("collections: no empty TV collections, pinned ids, and your own keywor
   const christmas = upserts.find((u) => u.id === "seasonal-christmas-tv")!;
   assertEquals(christmas.sources, [{ kind: "tmdbKeyword", label: "santa claus" }, { kind: "tmdbKeyword", label: "christmas eve" }]);
   for (const u of upserts) assert((u.sources as any[]).length > 0, `${u.id} has no keywords`);
+});
+
+Deno.test("Esmail EL BoB's birthday is always on and locked", () => {
+  // Every group and birthday switched off: the mascot's birthday stays.
+  fakeEther({
+    seasons_on: false, christian_on: false, jewish_on: false, islamic_on: false, asian_on: false, world_on: false,
+    etherBirthday: false, serverBirthday: false, mascotBirthday: false,
+    customize: [{ occasion: "esmail-el-bob-birthday", name: "Nope", dates: "01-01" }],
+  });
+  const res = handle({ method: "GET", path: "/ether/seasons", query: {} });
+  const body = res.body as { occasions: { id: string; name: string; when: unknown; locked?: boolean; priority: number }[] };
+  assertEquals(body.occasions.map((o) => o.id), ["esmail-el-bob-birthday"]);
+  const [mascot] = body.occasions;
+  assertEquals(mascot.name, "Esmail EL BoB's birthday");
+  assertEquals(mascot.when, { dates: [{ from: "04-10", to: "04-10", yearly: true }] });
+  assertEquals(mascot.locked, true);
+  assert(mascot.priority < 100, "a person's own birthday still wins on the same day");
+
+  // The owner sees the switch, but cannot change it.
+  const schema = JSON.parse(Deno.readTextFileSync(new URL("../../seasonal-themes/settings.schema.json", import.meta.url)));
+  const field = schema.groups.flatMap((g: { fields: Record<string, unknown>[] }) => g.fields).find((f: Record<string, unknown>) => f.key === "mascotBirthday");
+  assertEquals(field, { key: "mascotBirthday", kind: "bool", label: "$t:mascot_birthday", hint: "$t:mascot_birthday_hint", default: true, disabled: true });
 });
