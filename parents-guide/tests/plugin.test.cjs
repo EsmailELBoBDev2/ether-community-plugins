@@ -283,8 +283,8 @@ test('plugin is off by default and disabled views make no IMDb calls', () => {
 test('manifest declares only IMDb GraphQL and no API key', () => {
   const m = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
   assert.equal(m.ether.runtime.entry, 'dist/plugin.js');
-  assert.equal(m.version, '0.2.1');
-  assert.equal(m.ether.contributes.slots.some((s) => s.slot === 'title.detail'), false);
+  assert.equal(m.version, '0.2.2');
+  assert.equal(m.ether.contributes.slots.some((s) => s.slot === 'title.detail'), true);
   assert.equal(fs.readFileSync(path.join(ROOT, 'dist/plugin.js'), 'utf8'), SOURCE);
   deq(m.ether.permissions.network, ['api.graphql.imdb.com']);
   assert.equal(m.ether.permissions.secrets, undefined);

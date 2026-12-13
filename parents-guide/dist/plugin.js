@@ -12,7 +12,7 @@
 // No network call ever happens while Ether draws posters: badges are pushed
 // with ether.badges.set after a guide is fetched.
 
-var PLUGIN_VERSION = "0.2.1";
+var PLUGIN_VERSION = "0.2.2";
 var SCHEMA_VERSION = 1;
 var BADGE_SET = "content";
 var MAX_ITEMS_PER_CATEGORY = 200;
@@ -769,6 +769,24 @@ function routeGuide(req) {
   if (rec.state === "ok") result.detail = titleDetail(rec);
   return ok(result);
 }
+function routeTitleDetail(req) {
+  var q = req.query || {};
+  var cacheOnly = q.cacheOnly === true || q.cacheOnly === "true";
+  if (!cacheOnly) clearBadgesWhenDisabled();
+  if (!isEnabled()) return ok({ detail: null });
+  var ids = titleIds(q);
+  if (!idsUsable(ids)) return ok({ detail: null });
+  var rec = readCache(ids);
+  var configured = PROVIDERS.some(function (p) { return p.configured(); });
+  if (!rec && cacheOnly) return ok({ detail: null });
+  if (!rec) {
+    if (!configured || locked(ids)) return ok({ detail: null });
+    rec = refreshTitle(ids);
+  } else if (isStale(rec) && configured && !cacheOnly) enqueue(ids);
+  if (!rec || rec.state !== "ok") return ok({ detail: null });
+  if (!cacheOnly) pushBadges(ids, rec);
+  return ok({ detail: titleDetail(rec) });
+}
 function titleDetail(rec) {
   var categories = (rec.categories || []).concat(rec.other || []).map(function (c) {
     return { key: c.id, name: c.name, severity: severityWord(c), items: (c.items || []).map(function (item) {
@@ -867,6 +885,7 @@ function handle(req) {
       }
     }
     if (path === "/ether/view/guide") return routeGuide(req);
+    if (path === "/ether/title/guide") return routeTitleDetail(req);
     if (path === "/ether/view/detail") return routeDetail(req);
     if (path === "/ether/view/status") return routeStatus();
     if (path === "/ether/job/refresh") return ok(runQueue(JOB_TITLES_PER_RUN));

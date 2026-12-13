@@ -1,7 +1,7 @@
 {
   "id": "community.parentsguide",
   "name": "Parents Guide",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Cached IMDb Parents Guide details on opened title pages, with optional poster severity badges.",
   "ether": {
     "protocol": 1,
@@ -38,6 +38,12 @@
           "key": "guide",
           "label": "$t:panel_label",
           "route": "/ether/view/guide"
+        },
+        {
+          "slot": "title.detail",
+          "key": "parents-guide",
+          "label": "$t:panel_label",
+          "route": "/ether/title/guide"
         }
       ],
       "pages": [
