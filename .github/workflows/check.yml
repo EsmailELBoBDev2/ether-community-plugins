@@ -9,6 +9,53 @@ permissions:
   contents: read
 
 jobs:
+  parents-guide:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        ether: [v0.4.0, main]
+    env:
+      ETHER_REF: ${{ matrix.ether }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Plugin tests
+        run: deno run -A --no-config parents-guide/tests/plugin.test.cjs
+      - name: Package digest
+        run: python3 parents-guide/build_package.py --check
+      - name: Fetch Ether
+        uses: actions/checkout@v4
+        with:
+          repository: braedonsaunders/ether
+          ref: ${{ env.ETHER_REF }}
+          path: .ether
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: .ether/go.mod
+          cache-dependency-path: .ether/go.sum
+      - name: Build the Ether CLI
+        working-directory: .ether
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          CGO_ENABLED=0 go build -o "$RUNNER_TEMP/bin/ether" ./cmd/ether
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Conformance check
+        run: ether plugin check parents-guide
+      - name: Package and catalogue entry
+        run: |
+          python3 parents-guide/build_package.py --output "$RUNNER_TEMP/community.parentsguide-0.2.1.etherpkg"
+          ether plugin publish --url "https://github.com/EsmailELBoBDev2/ether-community-plugins/releases/download/community.parentsguide-v0.2.1/community.parentsguide-0.2.1.etherpkg" parents-guide > "$RUNNER_TEMP/community.parentsguide.yaml"
+          ls -la "$RUNNER_TEMP"/*.etherpkg "$RUNNER_TEMP"/*.yaml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: parents-guide-package
+          path: |
+            ${{ runner.temp }}/community.parentsguide-0.2.1.etherpkg
+            ${{ runner.temp }}/community.parentsguide.yaml
+
   sports-replays:
     runs-on: ubuntu-latest
     strategy:
