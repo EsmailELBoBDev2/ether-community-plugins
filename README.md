@@ -4,6 +4,7 @@ Content plugins for [Ether](https://github.com/braedonsaunders/ether). Each fold
 
 | Folder | Plugin id | Version | What it adds |
 | --- | --- | --- | --- |
+| `parents-guide/` | `community.parentsguide` | 0.2.2 | Cached Parents Guide scene details on opened title pages, optional poster severity badges, and cache-only playback limits. |
 | `sports-replays/` | `community.sports-replays` | 0.1.4 | A Sports Replays library: replays of finished events, as leagues, seasons and events. Schedules come from the sportarr.net public metadata service, or from TheSportsDB with the owner's API key. For live games use Ether's built-in Sports plugin. |
 | `seasonal-themes/` | `community.october.halloween` | 2.0.0 | Holiday and birthday decorations on the console, the viewer portal and Jellyfin Web, a daily greeting, and a movie and a TV collection per occasion. Formerly October After Dark. Needs the seasons hook proposed upstream. |
 | `theporndb/` | `community.theporndb.adult` | 1.16.3 | An Adult library from ThePornDB (scenes, movies, JAV), optional hentai from AniList, and a Live Cams tab. Needs the owner's own ThePornDB token. |
@@ -27,6 +28,10 @@ Content plugins for [Ether](https://github.com/braedonsaunders/ether). Each fold
 The Books changes (1.0.6 – 1.0.11) were made in `books/dist/plugin.js`, the bundle the runtime loads. `books/src/*.ts` is the original TypeScript and does **not** contain them yet, so rebuilding `dist/` from `src/` would drop them. The same is partly true of Music. Sports Replays has one source file and `dist/plugin.js` is identical to `src/plugin.js`.
 
 ## What changed
+
+### `community.parentsguide`
+
+- 0.2.2: adds a dedicated `title.detail` contribution and a cache-only lookup for playback policy. Optional poster badges remain off by default. The plugin is off by default and makes no request until enabled. Ether leaves media-server bios and summaries untouched. Uses IMDb's public web GraphQL endpoint; availability and response shape may change. Tests in `parents-guide/tests/`.
 
 ### `community.theporndb.adult`
 
