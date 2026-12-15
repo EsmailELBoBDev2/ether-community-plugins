@@ -20,6 +20,7 @@ Content-kind plugin that adds an **Adult** library backed by [ThePornDB](https:/
 ## Behaviour
 
 - **One library, several collections**: ThePornDB `scenes`, `movies` and `jav` records and AniList hentai map to one `adult` kind (`scene_<uuid>`, `movie_<uuid>`, `jav_<uuid>`, `hentai_<id>`) with indexed `content_type`, `studios`, `performers`, `tags`, `sku` and `site` fields. Trailers are never treated as playable sources, and image URLs must be credential-free HTTPS.
+- **Find one title by link or id**: searching the library also asks ThePornDB live (`browse.liveSearch`). A pasted `theporndb.net/scenes/…`, `/movies/…` or `/jav/…` link (slug or UUID), a bare UUID (a scene), an item id (`scene_<id>`, `movie_<id>`, `jav_<id>`, `hentai_<id>[-<episode>]`) or an `anilist.co/anime/<id>` link fetches that exact record, which Ether then keeps in the library. A slug ThePornDB does not know is searched by its words; other text runs the normal search.
 - **Incremental sync**: each refresh reads the releases since the last pass (one day of overlap). When ThePornDB refuses the date-filtered listing (HTTP 422), the sync walks the plain newest-first listing and stops at the window's start; if that is refused too, the kind is skipped for that pass, the reason ThePornDB gave is logged, and the next pass reads those days again.
 - **Rate limits**: an HTTP `429` `Retry-After` cooldown is shared in plugin KV (`tpdb:ratelimit:until`) across pooled runtime instances.
 - **Release matching**:

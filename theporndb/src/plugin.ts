@@ -1093,9 +1093,91 @@ function handleBrowse(body: Record<string, any>, settings: PluginSettings) {
   return jsonResponse(200, hasMore ? { items: out, nextCursor: encodeCursor({ k, phase, n, page, ceil }) } : { items: out });
 }
 
+// ---------------------------------------------------------------------------
+// Exact lookups typed into search: links, UUIDs and the plugin's own item ids
+// ---------------------------------------------------------------------------
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const TPDB_LINK_RE = /^(?:https?:\/\/)?(?:www\.|api\.)?theporndb\.net\/(scenes|movies|jav)\/([^\/?#\s]+)\/?(?:[?#].*)?$/i;
+const ANILIST_LINK_RE = /^(?:https?:\/\/)?(?:www\.)?anilist\.co\/anime\/(\d{1,9})(?:[\/?#].*)?$/i;
+const OWN_ID_RE = /^(scene|movie|jav)_([a-z0-9][a-z0-9-]{1,127})$/i;
+const OWN_HENTAI_ID_RE = /^hentai_(\d{1,9})(?:-(\d{1,5}))?$/i;
+
+export type SearchLookup =
+  | { source: "tpdb"; kind: ContentKind; id: string; slug: boolean }
+  | { source: "anilist"; mediaId: number; episode: number };
+
+// parseSearchLookup recognises a search query that names one exact item:
+//   https://theporndb.net/scenes/<slug-or-uuid> (also /movies/, /jav/; www.,
+//     api. and http:// accepted; a query string or fragment is ignored),
+//   a bare ThePornDB UUID (taken as a scene),
+//   scene_<id>, movie_<id>, jav_<id> and hentai_<anilistId>[-<episode>],
+//   https://anilist.co/anime/<id>[/<slug>].
+// Anything else returns null and is searched as free text.
+export function parseSearchLookup(raw: string): SearchLookup | null {
+  const q = String(raw || "").trim();
+  if (!q || q.length > 400 || /\s/.test(q)) return null;
+  let m = TPDB_LINK_RE.exec(q);
+  if (m) {
+    const kind: ContentKind = m[1].toLowerCase() === "scenes" ? "scene" : m[1].toLowerCase() === "movies" ? "movie" : "jav";
+    let id = m[2];
+    try {
+      id = decodeURIComponent(id);
+    } catch {
+      return null;
+    }
+    if (!validTpdbId(id)) return null;
+    return { source: "tpdb", kind, id, slug: !UUID_RE.test(id) && !/^\d+$/.test(id) };
+  }
+  m = ANILIST_LINK_RE.exec(q);
+  if (m) return { source: "anilist", mediaId: Number(m[1]), episode: 0 };
+  m = OWN_HENTAI_ID_RE.exec(q);
+  if (m) return { source: "anilist", mediaId: Number(m[1]), episode: m[2] ? Number(m[2]) : 0 };
+  m = OWN_ID_RE.exec(q);
+  if (m) return { source: "tpdb", kind: m[1].toLowerCase() as ContentKind, id: m[2], slug: false };
+  if (UUID_RE.test(q)) return { source: "tpdb", kind: "scene", id: q, slug: false };
+  return null;
+}
+
+// lookupExact fetches the item a lookup names, through the same calls the
+// detail route makes. It returns [] when the record does not exist.
+function lookupExact(lk: SearchLookup, settings: PluginSettings, apiKey: string): Record<string, any>[] {
+  if (lk.source === "anilist") {
+    if (!settings.includeHentai) return [];
+    const media = hentaiLookup(lk.mediaId);
+    const items = media ? hentaiEpisodeItems(media) : [];
+    if (lk.episode > 0) return items.filter((x) => x.id === `hentai_${lk.mediaId}-${lk.episode}`);
+    return items;
+  }
+  if (!apiKey || !tpdbKinds(settings).includes(lk.kind)) return [];
+  try {
+    const doc = tpdbGet(`/${COLLECTIONS[lk.kind]}/${encodeURIComponent(lk.id)}`, apiKey);
+    const record = doc?.data && typeof doc.data === "object" ? doc.data : doc;
+    const item = normalizeRecord(lk.kind, record);
+    return item ? [item] : [];
+  } catch (err) {
+    if (err instanceof TpdbHttpError && err.status === 404) return [];
+    throw err;
+  }
+}
+
 function handleSearch(body: Record<string, any>, settings: PluginSettings) {
-  const query = String(body.query || "").trim();
+  let query = String(body.query || "").trim();
   const apiKey = getApiKey();
+
+  // A pasted link, UUID or item id names one record: answer with it alone.
+  // A link whose slug ThePornDB does not know is searched by its words.
+  // Otherwise the normal text search runs: on a slug's words, or on the
+  // query itself (an unknown UUID or id); an AniList link has no words.
+  const lookup = parseSearchLookup(query);
+  if (lookup) {
+    if (!body.cursor) {
+      const exact = lookupExact(lookup, settings, apiKey);
+      if (exact.length > 0) return jsonResponse(200, { items: exact.slice(0, 100) });
+    }
+    if (lookup.source === "anilist") return jsonResponse(200, { items: [] });
+    if (lookup.slug) query = lookup.id.replace(/[-_]+/g, " ").trim();
+  }
   const kinds = apiKey ? tpdbKinds(settings) : [];
   if (!query || (kinds.length === 0 && !settings.includeHentai)) {
     return jsonResponse(200, { items: [] });

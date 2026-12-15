@@ -25,6 +25,7 @@ var __plugin = (() => {
     handle: () => handle,
     matchTpdbRelease: () => matchTpdbRelease,
     normalizeProviderCode: () => normalizeProviderCode,
+    parseSearchLookup: () => parseSearchLookup,
     tpdbQueries: () => tpdbQueries
   });
 
@@ -1808,9 +1809,66 @@ var __plugin = (() => {
     }
     return jsonResponse(200, hasMore ? { items: out, nextCursor: encodeCursor({ k, phase, n, page, ceil }) } : { items: out });
   }
+  var UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  var TPDB_LINK_RE = /^(?:https?:\/\/)?(?:www\.|api\.)?theporndb\.net\/(scenes|movies|jav)\/([^\/?#\s]+)\/?(?:[?#].*)?$/i;
+  var ANILIST_LINK_RE = /^(?:https?:\/\/)?(?:www\.)?anilist\.co\/anime\/(\d{1,9})(?:[\/?#].*)?$/i;
+  var OWN_ID_RE = /^(scene|movie|jav)_([a-z0-9][a-z0-9-]{1,127})$/i;
+  var OWN_HENTAI_ID_RE = /^hentai_(\d{1,9})(?:-(\d{1,5}))?$/i;
+  function parseSearchLookup(raw) {
+    const q = String(raw || "").trim();
+    if (!q || q.length > 400 || /\s/.test(q)) return null;
+    let m = TPDB_LINK_RE.exec(q);
+    if (m) {
+      const kind = m[1].toLowerCase() === "scenes" ? "scene" : m[1].toLowerCase() === "movies" ? "movie" : "jav";
+      let id = m[2];
+      try {
+        id = decodeURIComponent(id);
+      } catch {
+        return null;
+      }
+      if (!validTpdbId(id)) return null;
+      return { source: "tpdb", kind, id, slug: !UUID_RE.test(id) && !/^\d+$/.test(id) };
+    }
+    m = ANILIST_LINK_RE.exec(q);
+    if (m) return { source: "anilist", mediaId: Number(m[1]), episode: 0 };
+    m = OWN_HENTAI_ID_RE.exec(q);
+    if (m) return { source: "anilist", mediaId: Number(m[1]), episode: m[2] ? Number(m[2]) : 0 };
+    m = OWN_ID_RE.exec(q);
+    if (m) return { source: "tpdb", kind: m[1].toLowerCase(), id: m[2], slug: false };
+    if (UUID_RE.test(q)) return { source: "tpdb", kind: "scene", id: q, slug: false };
+    return null;
+  }
+  function lookupExact(lk, settings, apiKey) {
+    if (lk.source === "anilist") {
+      if (!settings.includeHentai) return [];
+      const media = lookup(lk.mediaId);
+      const items = media ? episodeItems(media) : [];
+      if (lk.episode > 0) return items.filter((x) => x.id === `hentai_${lk.mediaId}-${lk.episode}`);
+      return items;
+    }
+    if (!apiKey || !tpdbKinds(settings).includes(lk.kind)) return [];
+    try {
+      const doc = tpdbGet(`/${COLLECTIONS[lk.kind]}/${encodeURIComponent(lk.id)}`, apiKey);
+      const record = doc?.data && typeof doc.data === "object" ? doc.data : doc;
+      const item = normalizeRecord(lk.kind, record);
+      return item ? [item] : [];
+    } catch (err) {
+      if (err instanceof TpdbHttpError && err.status === 404) return [];
+      throw err;
+    }
+  }
   function handleSearch(body, settings) {
-    const query = String(body.query || "").trim();
+    let query = String(body.query || "").trim();
     const apiKey = getApiKey();
+    const lookup2 = parseSearchLookup(query);
+    if (lookup2) {
+      if (!body.cursor) {
+        const exact = lookupExact(lookup2, settings, apiKey);
+        if (exact.length > 0) return jsonResponse(200, { items: exact.slice(0, 100) });
+      }
+      if (lookup2.source === "anilist") return jsonResponse(200, { items: [] });
+      if (lookup2.slug) query = lookup2.id.replace(/[-_]+/g, " ").trim();
+    }
     const kinds = apiKey ? tpdbKinds(settings) : [];
     if (!query || kinds.length === 0 && !settings.includeHentai) {
       return jsonResponse(200, { items: [] });
