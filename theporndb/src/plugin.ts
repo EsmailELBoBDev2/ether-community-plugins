@@ -21,6 +21,7 @@ import {
   episodeItems as hentaiEpisodeItems,
   hentaiQueries,
   lookup as hentaiLookup,
+  lookupMal as hentaiLookupMal,
   matchHentaiRelease,
   recentlyUpdated as hentaiRecentlyUpdated,
   search as hentaiSearch,
@@ -1099,92 +1100,477 @@ function handleBrowse(body: Record<string, any>, settings: PluginSettings) {
 // ---------------------------------------------------------------------------
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const TPDB_LINK_RE = /^(?:https?:\/\/)?(?:www\.|api\.)?theporndb\.net\/(scenes|movies|jav)\/([^\/?#\s]+)\/?(?:[?#].*)?$/i;
+const TPDB_LINK_RE =
+  /^(?:https?:\/\/)?(?:www\.|api\.)?theporndb\.net\/(scenes|movies|jav|performers|performer-sites|sites|networks|directors)\/([^\/?#\s]+)(\/[^?#\s]*)?(?:[?#].*)?$/i;
 const ANILIST_LINK_RE = /^(?:https?:\/\/)?(?:www\.)?anilist\.co\/anime\/(\d{1,9})(?:[\/?#].*)?$/i;
+const MAL_LINK_RE = /^(?:https?:\/\/)?(?:www\.)?myanimelist\.net\/anime\/(\d{1,9})(?:[\/?#].*)?$/i;
 const OWN_ID_RE = /^(scene|movie|jav)_([a-z0-9][a-z0-9-]{1,127})$/i;
 const OWN_HENTAI_ID_RE = /^hentai_(\d{1,9})(?:-(\d{1,5}))?$/i;
+const OWN_ENTITY_RE = /^(performer|site|director)_([a-z0-9][a-z0-9-]{0,127})$/i;
+const BARE_NUMBER_RE = /^\d{5,9}$/;
+const SCENE_HASH_RE = /^[0-9a-f]{16}$/i;
+const JAV_CODE_RE = /^([a-z]{2,6})(-?)(\d{2,6})([a-z]?)$/i;
+const RELEASE_DATE_RE = /(?:^|[\s._-])(?:\d{4}|\d{2})[._-]\d{2}[._-]\d{2}(?:$|[\s._-])/;
+const OTHER_LINK_RE = /^(?:https?:\/\/|www\.)[^\s\/]+\.[^\s\/]+(?:\/\S*)?$/i;
 
 export type SearchLookup =
   | { source: "tpdb"; kind: ContentKind; id: string; slug: boolean }
-  | { source: "anilist"; mediaId: number; episode: number };
+  | { source: "anilist"; mediaId: number; episode: number }
+  | { source: "mal"; malId: number }
+  | { source: "performer"; id: string; bare: boolean }
+  | { source: "performerSite"; id: string }
+  | { source: "site"; id: string }
+  | { source: "director"; id: string }
+  | { source: "hash"; hash: string }
+  | { source: "sku"; code: string }
+  | { source: "parse"; text: string }
+  | { source: "url"; url: string };
 
-// parseSearchLookup recognises a search query that names one exact item:
+function isSlugId(id: string): boolean {
+  return !UUID_RE.test(id) && !/^\d+$/.test(id);
+}
+
+// parseSearchLookup recognises a search query that names something exact:
 //   https://theporndb.net/scenes/<slug-or-uuid> (also /movies/, /jav/; www.,
 //     api. and http:// accepted; a query string or fragment is ignored),
+//   https://theporndb.net/performers/<id-uuid-or-slug> (also /performer-sites/,
+//     /sites/, /networks/ and /directors/; trailing parts such as /scenes are
+//     ignored),
 //   a bare ThePornDB UUID (taken as a scene),
-//   scene_<id>, movie_<id>, jav_<id> and hentai_<anilistId>[-<episode>],
-//   https://anilist.co/anime/<id>[/<slug>].
+//   a bare number of 5 to 9 digits (taken as a performer's numeric id: that
+//     is what people copy from a performer page, while titles are pasted as
+//     links or scene_<id>; shorter numbers are years, resolutions or title
+//     words, so they stay text; a number that is no performer falls back to
+//     the text search),
+//   scene_<id>, movie_<id>, jav_<id>, performer_<id>, site_<id>,
+//     director_<id> and hentai_<anilistId>[-<episode>],
+//   https://anilist.co/anime/<id> and https://myanimelist.net/anime/<id>,
+//   a 16 character hex scene hash (OSHASH or PHASH),
+//   a JAV product code such as ABP-123 or ABP123,
+//   a release or file name with a date or three dot-separated parts
+//     (ThePornDB's own parser reads it),
+//   any other web link (ThePornDB matches it against each title's studio page).
 // Anything else returns null and is searched as free text.
 export function parseSearchLookup(raw: string): SearchLookup | null {
   const q = String(raw || "").trim();
-  if (!q || q.length > 400 || /\s/.test(q)) return null;
+  if (!q || q.length > 400) return null;
+  if (/\s/.test(q)) {
+    return RELEASE_DATE_RE.test(q) && /[a-z]/i.test(q) ? { source: "parse", text: q } : null;
+  }
   let m = TPDB_LINK_RE.exec(q);
   if (m) {
-    const kind: ContentKind = m[1].toLowerCase() === "scenes" ? "scene" : m[1].toLowerCase() === "movies" ? "movie" : "jav";
+    const section = m[1].toLowerCase();
     let id = m[2];
     try {
       id = decodeURIComponent(id);
     } catch {
       return null;
     }
-    if (!validTpdbId(id)) return null;
-    return { source: "tpdb", kind, id, slug: !UUID_RE.test(id) && !/^\d+$/.test(id) };
+    if (!/^[a-z0-9][a-z0-9-]{0,127}$/i.test(id)) return null;
+    if (section === "performers") return { source: "performer", id, bare: false };
+    if (section === "performer-sites") return { source: "performerSite", id };
+    if (section === "sites" || section === "networks") return { source: "site", id };
+    if (section === "directors") return { source: "director", id };
+    if ((m[3] && m[3] !== "/") || !validTpdbId(id)) return null;
+    const kind: ContentKind = section === "scenes" ? "scene" : section === "movies" ? "movie" : "jav";
+    return { source: "tpdb", kind, id, slug: isSlugId(id) };
   }
   m = ANILIST_LINK_RE.exec(q);
   if (m) return { source: "anilist", mediaId: Number(m[1]), episode: 0 };
+  m = MAL_LINK_RE.exec(q);
+  if (m) return { source: "mal", malId: Number(m[1]) };
   m = OWN_HENTAI_ID_RE.exec(q);
   if (m) return { source: "anilist", mediaId: Number(m[1]), episode: m[2] ? Number(m[2]) : 0 };
   m = OWN_ID_RE.exec(q);
   if (m) return { source: "tpdb", kind: m[1].toLowerCase() as ContentKind, id: m[2], slug: false };
+  m = OWN_ENTITY_RE.exec(q);
+  if (m) {
+    const which = m[1].toLowerCase();
+    if (which === "performer") return { source: "performer", id: m[2], bare: false };
+    return which === "site" ? { source: "site", id: m[2] } : { source: "director", id: m[2] };
+  }
   if (UUID_RE.test(q)) return { source: "tpdb", kind: "scene", id: q, slug: false };
+  if (BARE_NUMBER_RE.test(q)) return { source: "performer", id: String(Number(q)), bare: true };
+  if (SCENE_HASH_RE.test(q)) return { source: "hash", hash: q.toLowerCase() };
+  m = JAV_CODE_RE.exec(q);
+  if (m && (m[2] === "-" || m[3].length >= 3)) {
+    return { source: "sku", code: `${m[1]}-${m[3]}${m[4]}`.toUpperCase() };
+  }
+  if (OTHER_LINK_RE.test(q)) {
+    if (/^(?:https?:\/\/)?(?:[^\/]*\.)?(?:theporndb\.net|anilist\.co|myanimelist\.net)(?:[\/?#]|$)/i.test(q)) return null;
+    return { source: "url", url: /^https?:\/\//i.test(q) ? q : "https://" + q };
+  }
+  if (RELEASE_DATE_RE.test(q) && /[a-z]/i.test(q)) return { source: "parse", text: q };
+  const parts = q.split(/[._]+/).filter(Boolean);
+  if (parts.length >= 3 && /[a-z]/i.test(q) && !/[\/@:]/.test(q)) return { source: "parse", text: q };
   return null;
 }
 
-// lookupExact fetches the item a lookup names, through the same calls the
-// detail route makes. It returns [] when the record does not exist.
-function lookupExact(lk: SearchLookup, settings: PluginSettings, apiKey: string): Record<string, any>[] {
-  if (lk.source === "anilist") {
-    if (!settings.includeHentai) return [];
-    const media = hentaiLookup(lk.mediaId);
-    const items = media ? hentaiEpisodeItems(media) : [];
-    if (lk.episode > 0) return items.filter((x) => x.id === `hentai_${lk.mediaId}-${lk.episode}`);
-    return items;
+// What a performer, studio site or director looks like once resolved: enough
+// to filter ThePornDB's lists by it and to check each row really credits it.
+type TpdbEntity = { num: number; uuid: string; names: string[] };
+
+function entityFrom(rec: any, extraNames: unknown[] = []): TpdbEntity | null {
+  if (!rec || typeof rec !== "object") return null;
+  const num = Number(rec._id ?? (typeof rec.id === "number" ? rec.id : NaN));
+  const uuid = typeof rec.id === "string" && UUID_RE.test(rec.id) ? rec.id.toLowerCase() : typeof rec.uuid === "string" ? rec.uuid.toLowerCase() : "";
+  const names: string[] = [];
+  for (const n of [rec.name, rec.full_name, ...extraNames]) {
+    const s = scalarString(n).toLowerCase();
+    if (s && !names.includes(s)) names.push(s);
   }
-  if (!apiKey || !tpdbKinds(settings).includes(lk.kind)) return [];
+  if (!(num > 0) && !uuid) return null;
+  return { num: num > 0 ? Math.trunc(num) : 0, uuid, names };
+}
+
+function personMatches(p: any, who: TpdbEntity): boolean {
+  if (!p || typeof p !== "object") return false;
+  for (const x of [p, p.parent]) {
+    if (!x || typeof x !== "object") continue;
+    if (who.uuid && String(x.id || "").toLowerCase() === who.uuid) return true;
+    if (who.num > 0 && Number(x._id ?? x.id) === who.num) return true;
+    const name = scalarString(x.name).toLowerCase();
+    if (name && who.names.includes(name)) return true;
+  }
+  return false;
+}
+
+// credits says whether a row lists the person. A row with no cast list at
+// all is trusted to ThePornDB's own filter.
+function credits(row: any, field: "performers" | "directors", who: TpdbEntity): boolean {
+  const cast = row?.[field];
+  if (!Array.isArray(cast)) return true;
+  return cast.some((p: any) => personMatches(p, who));
+}
+
+function onSite(row: any, site: TpdbEntity): boolean {
+  const ids: number[] = [Number(row?.site_id)];
+  const s = row?.site;
+  if (!s || typeof s !== "object") return Number.isFinite(ids[0]) ? ids[0] === site.num : true;
+  ids.push(Number(s.id), Number(s.parent_id), Number(s.network_id), Number(s.parent?.id), Number(s.network?.id));
+  if (ids.includes(site.num)) return true;
+  return [s.name, s.parent?.name, s.network?.name].some((n) => site.names.includes(scalarString(n).toLowerCase()));
+}
+
+function fetchRecord(path: string, apiKey: string): any | null {
   try {
-    const doc = tpdbGet(`/${COLLECTIONS[lk.kind]}/${encodeURIComponent(lk.id)}`, apiKey);
-    const record = doc?.data && typeof doc.data === "object" ? doc.data : doc;
-    const item = normalizeRecord(lk.kind, record);
-    return item ? [item] : [];
+    const doc = tpdbGet(path, apiKey);
+    const rec = doc?.data && typeof doc.data === "object" && !Array.isArray(doc.data) ? doc.data : null;
+    return rec;
   } catch (err) {
-    if (err instanceof TpdbHttpError && err.status === 404) return [];
+    if (err instanceof TpdbHttpError && err.status === 404) return null;
     throw err;
   }
 }
 
+// tpdbList reads a filtered list; a 404 for a filter means no titles.
+function tpdbList(path: string, apiKey: string): any {
+  try {
+    return tpdbGet(path, apiKey);
+  } catch (err) {
+    if (err instanceof TpdbHttpError && err.status === 404) return { data: [] };
+    throw err;
+  }
+}
+
+function resolvePerformer(id: string, apiKey: string): TpdbEntity | null {
+  const rec = fetchRecord(`/performers/${encodeURIComponent(id)}`, apiKey);
+  return rec ? entityFrom(rec, Array.isArray(rec.aliases) ? rec.aliases.slice(0, 20) : []) : null;
+}
+
+// A performer-site record is one studio's page for a performer; its parent
+// is the performer every title credits.
+function resolvePerformerSite(id: string, apiKey: string): TpdbEntity | null {
+  const rec = fetchRecord(`/performer-sites/${encodeURIComponent(id)}`, apiKey);
+  if (!rec) return null;
+  if (rec.parent && typeof rec.parent === "object") {
+    return entityFrom(rec.parent, Array.isArray(rec.parent.aliases) ? rec.parent.aliases.slice(0, 20) : []);
+  }
+  return entityFrom(rec);
+}
+
+function resolveSite(id: string, apiKey: string): TpdbEntity | null {
+  const rec = fetchRecord(`/sites/${encodeURIComponent(id)}`, apiKey);
+  if (!rec) return null;
+  const num = Number(rec.id);
+  if (!(num > 0)) return null;
+  return { num: Math.trunc(num), uuid: scalarString(rec.uuid).toLowerCase(), names: [rec.name, rec.short_name].map((n) => scalarString(n).toLowerCase()).filter(Boolean) };
+}
+
+// ThePornDB has no single-director route: a numeric id filters directly, and
+// a UUID or slug is looked up through the director search.
+function resolveDirector(id: string, apiKey: string): TpdbEntity | null {
+  if (/^\d+$/.test(id)) return { num: Number(id), uuid: "", names: [] };
+  const words = UUID_RE.test(id) ? id : id.replace(/[-_]+/g, " ").trim();
+  const doc = tpdbList(`/directors?q=${encodeURIComponent(words)}&per_page=10`, apiKey);
+  const rows = Array.isArray(doc?.data) ? doc.data : [];
+  const want = id.toLowerCase();
+  const hit = rows.find((r: any) =>
+    [r?.uuid, r?.slug, r?.id].some((v) => String(v ?? "").toLowerCase() === want) ||
+    String(r?.name || "").toLowerCase() === words.toLowerCase()
+  );
+  if (!hit) return null;
+  const num = Number(hit.id);
+  if (!(num > 0)) return null;
+  return { num, uuid: scalarString(hit.uuid).toLowerCase(), names: [scalarString(hit.name).toLowerCase()].filter(Boolean) };
+}
+
+// Name lookups made from plain search words are remembered for a week, so a
+// viewer typing a name does not ask ThePornDB again on every search.
+const NAME_CACHE_MS = 7 * 86_400_000;
+
+function cachedEntity(key: string, find: () => TpdbEntity | null): TpdbEntity | null {
+  const raw = kvGet(key);
+  if (raw) {
+    try {
+      const v = JSON.parse(raw);
+      if (v && Number(v.at) > Date.now() - NAME_CACHE_MS) return v.e || null;
+    } catch {
+      // A broken cache entry is looked up again.
+    }
+  }
+  const e = find();
+  kvPut(key, JSON.stringify({ at: Date.now(), e }));
+  return e;
+}
+
+function performerByName(name: string, apiKey: string): TpdbEntity | null {
+  return cachedEntity("tpdb:pname:" + name.toLowerCase(), () => {
+    const doc = tpdbList(`/performers?q=${encodeURIComponent(name)}&per_page=10`, apiKey);
+    const rows = Array.isArray(doc?.data) ? doc.data : [];
+    const want = name.toLowerCase();
+    const hit = rows.find((r: any) => String(r?.name || "").toLowerCase() === want);
+    return hit ? entityFrom(hit) : null;
+  });
+}
+
+function siteByName(name: string, apiKey: string): TpdbEntity | null {
+  return cachedEntity("tpdb:sname:" + name.toLowerCase(), () => {
+    const doc = tpdbList(`/sites?q=${encodeURIComponent(name)}&per_page=10`, apiKey);
+    const rows = Array.isArray(doc?.data) ? doc.data : [];
+    const want = name.toLowerCase();
+    const hit = rows.find((r: any) => [r?.name, r?.short_name].some((n) => String(n || "").toLowerCase() === want));
+    const num = Number(hit?.id);
+    return num > 0 ? { num: Math.trunc(num), uuid: scalarString(hit.uuid).toLowerCase(), names: [want] } : null;
+  });
+}
+
+type EntityFacet = "performer" | "site" | "director";
+
+function entityFilter(facet: EntityFacet, e: TpdbEntity): string {
+  if (facet === "performer") return `performer_id=${e.num}`;
+  if (facet === "director") return `director_id=${e.num}`;
+  // A network or parent site id also reaches every site under it.
+  return `site_id=${e.num}&site_operation=${encodeURIComponent("Site/Parent/Network")}`;
+}
+
+function entityKeeps(facet: EntityFacet, e: TpdbEntity, row: any): boolean {
+  if (facet === "performer") return credits(row, "performers", e);
+  if (facet === "director") return credits(row, "directors", e);
+  return onSite(row, e);
+}
+
+function newestFirst(items: Record<string, any>[]): Record<string, any>[] {
+  return items.sort((a, b) => Number(b.released || 0) - Number(a.released || 0));
+}
+
+// entityTitles lists the newest titles of one performer, studio site or
+// director: one filtered page per enabled collection while time allows. A
+// performer whose filtered pages credit nobody (or who has no numeric id) is
+// found the way the performer catalogue fill does: a name search keeping the
+// titles that credit them.
+function entityTitles(
+  facet: EntityFacet,
+  e: TpdbEntity,
+  kinds: ContentKind[],
+  apiKey: string,
+  deadline: number,
+  maxKinds = kinds.length,
+): Record<string, any>[] {
+  const out: Record<string, any>[] = [];
+  const seen = new Set<string>();
+  const add = (kind: ContentKind, rows: any[]) => {
+    let n = 0;
+    for (const row of rows) {
+      if (!entityKeeps(facet, e, row)) continue;
+      const item = normalizeRecord(kind, row);
+      if (item && !seen.has(item.id)) {
+        seen.add(item.id);
+        out.push(item);
+        n++;
+      }
+    }
+    return n;
+  };
+  const n = Math.min(kinds.length, maxKinds);
+  for (let i = 0; i < n && e.num > 0; i++) {
+    if (i > 0 && Date.now() > deadline) break;
+    const doc = tpdbList(`/${COLLECTIONS[kinds[i]]}?${entityFilter(facet, e)}&orderBy=recently_released&page=1&per_page=${BROWSE_PER_PAGE}`, apiKey);
+    add(kinds[i], Array.isArray(doc?.data) ? doc.data : []);
+  }
+  if (out.length === 0 && facet === "performer" && e.names.length > 0) {
+    for (let i = 0; i < n; i++) {
+      if ((i > 0 || e.num > 0) && Date.now() > deadline) break;
+      const doc = tpdbList(`/${COLLECTIONS[kinds[i]]}?q=${encodeURIComponent(e.names[0])}&orderBy=recently_released&page=1&per_page=${BROWSE_PER_PAGE}`, apiKey);
+      add(kinds[i], (Array.isArray(doc?.data) ? doc.data : []).filter((r: any) => Array.isArray(r?.performers)));
+    }
+  }
+  return newestFirst(out);
+}
+
+// listRows reads one list query across the enabled collections, stopping at
+// the first collection that answers or when time is up.
+function listRows(query: string, kinds: ContentKind[], apiKey: string, deadline: number): Record<string, any>[] {
+  const out: Record<string, any>[] = [];
+  for (let i = 0; i < kinds.length; i++) {
+    if (i > 0 && (out.length > 0 || Date.now() > deadline)) break;
+    const doc = tpdbList(`/${COLLECTIONS[kinds[i]]}?${query}&page=1&per_page=${BROWSE_PER_PAGE}`, apiKey);
+    for (const row of Array.isArray(doc?.data) ? doc.data : []) {
+      const item = normalizeRecord(kinds[i], row);
+      if (item && !out.some((x) => x.id === item.id)) out.push(item);
+    }
+  }
+  return out;
+}
+
+// lookupExact fetches what a lookup names, through the same calls the detail
+// route makes for a single title. It returns [] when nothing matches.
+function lookupExact(lk: SearchLookup, settings: PluginSettings, apiKey: string, deadline: number): Record<string, any>[] {
+  if (lk.source === "anilist" || lk.source === "mal") {
+    if (!settings.includeHentai) return [];
+    const media = lk.source === "mal" ? hentaiLookupMal(lk.malId) : hentaiLookup(lk.mediaId);
+    const items = media ? hentaiEpisodeItems(media) : [];
+    if (lk.source === "anilist" && lk.episode > 0) return items.filter((x) => x.id === `hentai_${lk.mediaId}-${lk.episode}`);
+    return items;
+  }
+  const kinds = apiKey ? tpdbKinds(settings) : [];
+  if (kinds.length === 0) return [];
+  switch (lk.source) {
+    case "tpdb": {
+      if (!kinds.includes(lk.kind)) return [];
+      const rec = fetchRecord(`/${COLLECTIONS[lk.kind]}/${encodeURIComponent(lk.id)}`, apiKey);
+      const item = rec ? normalizeRecord(lk.kind, rec) : null;
+      return item ? [item] : [];
+    }
+    case "performer":
+    case "performerSite": {
+      const who = lk.source === "performer" ? resolvePerformer(lk.id, apiKey) : resolvePerformerSite(lk.id, apiKey);
+      return who ? entityTitles("performer", who, kinds, apiKey, deadline) : [];
+    }
+    case "site": {
+      const site = resolveSite(lk.id, apiKey);
+      return site ? entityTitles("site", site, kinds, apiKey, deadline) : [];
+    }
+    case "director": {
+      const who = resolveDirector(lk.id, apiKey);
+      return who ? entityTitles("director", who, kinds, apiKey, deadline) : [];
+    }
+    case "hash": {
+      if (!kinds.includes("scene")) return [];
+      let rec = fetchRecord(`/scenes/hash/${encodeURIComponent(lk.hash)}`, apiKey);
+      if (!rec && Date.now() <= deadline) rec = fetchRecord(`/scenes/hash/${encodeURIComponent(lk.hash)}?type=PHASH`, apiKey);
+      const item = rec ? normalizeRecord("scene", rec) : null;
+      return item ? [item] : [];
+    }
+    case "sku": {
+      // JAV codes live on JAV titles first; studios put product codes on scenes too.
+      const order = (["jav", "scene", "movie"] as ContentKind[]).filter((k) => kinds.includes(k));
+      return listRows(`sku=${encodeURIComponent(lk.code)}`, order, apiKey, deadline);
+    }
+    case "parse":
+      return listRows(`parse=${encodeURIComponent(lk.text)}`, kinds, apiKey, deadline);
+    case "url":
+      return listRows(`url=${encodeURIComponent(lk.url)}`, kinds, apiKey, deadline);
+  }
+  return [];
+}
+
+// fallbackQuery says what to text-search when a lookup found nothing: a
+// slug's words, a release name's words, a link's last path words, or the
+// query itself. "" means nothing worth searching.
+function fallbackQuery(lk: SearchLookup, query: string): string {
+  const words = (s: string) => s.replace(/[-_.]+/g, " ").replace(/\s+/g, " ").trim();
+  switch (lk.source) {
+    case "anilist":
+    case "mal":
+    case "hash":
+      return "";
+    case "tpdb":
+      return lk.slug ? words(lk.id) : query;
+    case "performer":
+      return lk.bare ? query : isSlugId(lk.id) ? words(lk.id) : "";
+    case "performerSite":
+    case "site":
+    case "director":
+      return isSlugId(lk.id) ? words(lk.id) : "";
+    case "sku":
+      return lk.code;
+    case "parse":
+      return words(lk.text);
+    case "url": {
+      let url: URL;
+      try {
+        url = new URL(lk.url);
+      } catch {
+        return "";
+      }
+      const segs = url.pathname.split("/").filter((s) => /[a-z]/i.test(s) && /[-_]/.test(s));
+      const last = segs.length > 0 ? words(segs[segs.length - 1].replace(/\.[a-z0-9]{2,5}$/i, "")) : "";
+      if (last.split(" ").length >= 2) return last;
+      // A studio's home page: its name, as in www.brazzers.com -> brazzers.
+      const labels = url.hostname.toLowerCase().replace(/^www\./, "").split(".");
+      return url.pathname.replace(/\/+$/, "") === "" && labels.length >= 2 && labels[0].length >= 3 ? labels[0] : "";
+    }
+  }
+  return "";
+}
+
+// SEARCH_BUDGET_MS keeps a live search inside Ether's two second wait: no
+// further optional request starts once it is spent.
+const SEARCH_BUDGET_MS = 1500;
+const NAME_LOOKUP_RE = /^[\p{L}\p{M}][\p{L}\p{M}'’. &-]{1,58}[\p{L}\p{M}.]$/u;
+
+// nameMatches adds the titles of a performer or studio site whose name is
+// exactly the query: one name lookup (cached) and one newest-titles page each.
+function nameMatches(query: string, kinds: ContentKind[], apiKey: string, deadline: number): Record<string, any>[] {
+  if (!NAME_LOOKUP_RE.test(query) || query.split(/\s+/).length > 5 || kinds.length === 0) return [];
+  const out: Record<string, any>[] = [];
+  if (Date.now() <= deadline) {
+    const who = performerByName(query, apiKey);
+    if (who && Date.now() <= deadline) out.push(...entityTitles("performer", who, kinds, apiKey, 0, 1));
+  }
+  if (Date.now() <= deadline) {
+    const site = siteByName(query, apiKey);
+    if (site && Date.now() <= deadline) out.push(...entityTitles("site", site, kinds, apiKey, 0, 1));
+  }
+  return out;
+}
+
 function handleSearch(body: Record<string, any>, settings: PluginSettings) {
+  const started = Date.now();
+  const deadline = started + SEARCH_BUDGET_MS;
   let query = String(body.query || "").trim();
   const apiKey = getApiKey();
+  const limit = Math.max(1, Math.min(100, Number(body.limit || 25)));
 
-  // A pasted link, UUID or item id names one record: answer with it alone.
-  // A link whose slug ThePornDB does not know is searched by its words.
-  // Otherwise the normal text search runs: on a slug's words, or on the
-  // query itself (an unknown UUID or id); an AniList link has no words.
+  // A pasted link, id, hash, code or release name names something exact:
+  // answer with it alone. When it finds nothing, the normal text search runs
+  // on whatever words it carries (see fallbackQuery).
   const lookup = parseSearchLookup(query);
   if (lookup) {
     if (!body.cursor) {
-      const exact = lookupExact(lookup, settings, apiKey);
-      if (exact.length > 0) return jsonResponse(200, { items: exact.slice(0, 100) });
+      const exact = lookupExact(lookup, settings, apiKey, deadline);
+      // A show's episodes come whole; a performer's, studio's or director's titles stop at the limit.
+      const cap = lookup.source === "anilist" || lookup.source === "mal" ? 100 : limit;
+      if (exact.length > 0) return jsonResponse(200, { items: exact.slice(0, cap) });
     }
-    if (lookup.source === "anilist") return jsonResponse(200, { items: [] });
-    if (lookup.slug) query = lookup.id.replace(/[-_]+/g, " ").trim();
+    query = fallbackQuery(lookup, query);
   }
   const kinds = apiKey ? tpdbKinds(settings) : [];
   if (!query || (kinds.length === 0 && !settings.includeHentai)) {
     return jsonResponse(200, { items: [] });
   }
 
-  const limit = Math.max(1, Math.min(100, Number(body.limit || 25)));
   const cur = decodeCursor(body.cursor, { page: 1, off: 0 });
   const page = Math.max(1, Math.trunc(Number(cur.page) || 1));
   let off = Math.max(0, Math.trunc(Number(cur.off) || 0));
@@ -1221,21 +1607,38 @@ function handleSearch(body: Record<string, any>, settings: PluginSettings) {
     }
   }
 
-  const slice = merged.slice(off, off + limit);
+  // A first search for a plain name also brings that performer's or studio
+  // site's newest titles, ahead of the text matches.
+  let lead: Record<string, any>[] = [];
+  if (!lookup && !body.cursor) {
+    try {
+      for (const item of nameMatches(query, kinds, apiKey, deadline)) {
+        if (!lead.some((x) => x.id === item.id)) lead.push(item);
+      }
+    } catch {
+      // The name lookup is extra: the text matches still answer.
+    }
+    lead = lead.slice(0, limit);
+  }
+  const leadIds = new Set(lead.map((x) => x.id));
+
+  const room = limit - lead.length;
+  const slice = room > 0 ? merged.slice(off, off + room) : [];
   off += slice.length;
+  const items = lead.concat(slice.filter((x) => !leadIds.has(x.id)));
   if (off < merged.length) {
     return jsonResponse(200, {
-      items: slice,
+      items,
       nextCursor: encodeCursor({ page, off }),
     });
   }
   if (anyHasMore && page < 20) {
     return jsonResponse(200, {
-      items: slice,
+      items,
       nextCursor: encodeCursor({ page: page + 1, off: 0 }),
     });
   }
-  return jsonResponse(200, { items: slice });
+  return jsonResponse(200, { items });
 }
 
 function handleDetail(rawId: string) {

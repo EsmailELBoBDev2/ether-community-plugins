@@ -14,20 +14,46 @@ const row = (id, title, iso, extra = {}) => ({ idEvent: "ev-" + id, tsdbId: Stri
 const ufcEvents = [row(1967781, "UFC 300 Pereira vs Hill", daysAgo(30)), row(1967782, "UFC 301 Pantoja vs Erceg", daysAgo(10)), row(1967783, "UFC 302 Future vs Card", daysAgo(-20))];
 const ufc = { id: "4443", name: "UFC", sport: "Fighting", seasons: [season], events: { [season]: () => ufcEvents } };
 
+// English Premier League, hub id lg-000001, TheSportsDB id 4328: Arsenal (tm-000006, TheSportsDB 133604).
+const ars = { idHomeTeam: "tm-000006", idLeague: "lg-000001" };
+const eplEvents = [
+  row(2494022, "Arsenal vs Chelsea", daysAgo(40), { ...ars, strHomeTeam: "Arsenal", strAwayTeam: "Chelsea" }),
+  row(2494142, "Arsenal vs Bournemouth", daysAgo(3), { ...ars, strHomeTeam: "Arsenal", strAwayTeam: "Bournemouth" }),
+  row(2494150, "Chelsea vs Fulham", daysAgo(5), { idLeague: "lg-000001", strHomeTeam: "Chelsea", strAwayTeam: "Fulham" }),
+  row(2494199, "Arsenal vs Spurs", daysAgo(-7), { ...ars }),
+];
+const epl = { id: "4328", name: "English Premier League", sport: "Soccer", format: "TeamvsTeam", seasons: [season], events: { [season]: () => eplEvents } };
+const arsenal = { idTeam: "tm-000006", tsdbId: "133604", strTeam: "Arsenal", strTeamShort: "ARS", strAlternate: "Arsenal FC, The Gunners" };
+
 // sportarr with event lookups and searches on top of the harness catalogue.
 function sportarr() {
-  const base = fakeCatalogue({ leagues: [ufc] });
+  const base = fakeCatalogue({ leagues: [ufc, epl] });
+  const all = ufcEvents.concat(eplEvents);
   return (req) => {
     const p = decodeURIComponent(req.url.split("/api/v2/json")[1] || "");
     let m;
     if ((m = /^\/lookup\/event\/(.+)$/.exec(p))) {
-      const hit = ufcEvents.filter((e) => e.idEvent === m[1] || e.tsdbId === m[1]);
+      const hit = all.filter((e) => e.idEvent === m[1] || e.tsdbId === m[1]);
       return { status: 200, body: JSON.stringify({ data: hit }) };
     }
     if ((m = /^\/lookup\/league\/lg-000079$/.exec(p)) || /^\/lookup\/league\/h?000079$/.test(p)) return base({ url: "https://sportarr.net/api/v2/json/lookup/league/4443" });
+    if (/^\/lookup\/league\/lg-000001$/.test(p)) return base({ url: "https://sportarr.net/api/v2/json/lookup/league/4328" });
+    if ((m = /^\/lookup\/team\/(.+)$/.exec(p))) {
+      const hit = m[1] === "tm-000006" || m[1] === "133604" ? [arsenal] : [];
+      return { status: 200, body: JSON.stringify({ data: hit }) };
+    }
+    if ((m = /^\/search\/team\/(.+)$/.exec(p))) {
+      const hit = ["arsenal", "arsenal fc", "the gunners", "arsenal wom"].includes(m[1].toLowerCase()) ? [{ ...arsenal, idTeam: "tm-000099", strTeam: "Arsenal Women", strTeamShort: "", strAlternate: "" }, arsenal] : [];
+      return { status: 200, body: JSON.stringify({ data: { search: hit } }) };
+    }
+    if ((m = /^\/schedule\/previous\/team\/(.+)$/.exec(p))) {
+      const hit = m[1] === "tm-000006" ? eplEvents.filter((e) => e.idHomeTeam === "tm-000006") : [];
+      return { status: 200, body: JSON.stringify({ data: hit }) };
+    }
     if ((m = /^\/search\/event\/(.+)$/.exec(p))) {
-      const words = m[1].toLowerCase().split(" ");
-      const hit = ufcEvents.filter((e) => words.every((w) => e.strEvent.toLowerCase().includes(w)));
+      const want = m[1].toLowerCase();
+      // Like sportarr: a "Home vs Away" search matches that order only.
+      const hit = all.filter((e) => / vs /.test(want) ? e.strEvent.toLowerCase() === want : want.split(" ").every((w) => e.strEvent.toLowerCase().includes(w)));
       return { status: 200, body: JSON.stringify({ data: { search: hit } }) };
     }
     if (/^\/search\/league\//.test(p)) {
@@ -122,4 +148,83 @@ test("item details answer for a league, a season and an event", () => {
   assert.equal(detail("ev-1967781").body.title, "UFC 300 Pereira vs Hill");
   assert.equal(detail("ev-1967783").status, 404);
   assert.equal(detail("nonsense").status, 404);
+});
+
+const eplTriple = (id) => ["lg-4328", "se-4328._." + season, id];
+
+test("a team link, team id or bare TheSportsDB team id returns the team's recent finished events, newest first", () => {
+  for (const q of [
+    "https://www.thesportsdb.com/team/133604-arsenal",
+    "thesportsdb.com/team/133604",
+    "https://www.thesportsdb.com/team.php?t=133604",
+    "tm-000006",
+    "133604",
+  ]) {
+    const h = host({ settings: { leagues: "" }, fetch: sportarr() });
+    const r = search(h, q);
+    assert.equal(r.status, 200, q);
+    assert.deepEqual(ids(r), ["lg-4328", "se-4328._." + season, "ev-2494142", "ev-2494022"], q);
+  }
+});
+
+test("a bare number that is an event stays an event", () => {
+  const h = host({ settings: { leagues: "" }, fetch: sportarr() });
+  assert.deepEqual(ids(search(h, "2494150")), eplTriple("ev-2494150"));
+  assert.ok(!h.urls.some((u) => u.includes("/lookup/team/")), h.urls.join("\n"));
+});
+
+test("an unknown team link searches the words of its name", () => {
+  const h = host({ settings: { leagues: "" }, fetch: sportarr() });
+  const r = search(h, "https://www.thesportsdb.com/team/999999-arsenal");
+  assert.deepEqual(ids(r), ["lg-4328", "se-4328._." + season, "ev-2494142", "ev-2494022"]);
+});
+
+test("a team's exact name finds its recent events; a near name does not", () => {
+  for (const q of ["Arsenal", "arsenal fc", "The Gunners"]) {
+    const h = host({ settings: { leagues: "" }, fetch: sportarr() });
+    assert.deepEqual(ids(search(h, q)).slice(0, 4), ["lg-4328", "se-4328._." + season, "ev-2494142", "ev-2494022"], q);
+  }
+  const near = host({ settings: { leagues: "" }, fetch: sportarr() });
+  assert.deepEqual(ids(search(near, "Arsenal Wom")), []);
+  const h = host({ settings: { leagues: "" }, fetch: sportarr() });
+  search(h, "Arsenal");
+  const before = h.urls.length;
+  search(h, "Arsenal");
+  assert.equal(h.urls.length, before, "team search and events are cached");
+});
+
+test("Team A vs Team B finds the game in either order, also as A v B and B @ A", () => {
+  for (const q of ["Arsenal vs Chelsea", "Chelsea vs Arsenal", "Arsenal v Chelsea", "chelsea @ arsenal", "Arsenal versus Chelsea"]) {
+    const h = host({ settings: { leagues: "" }, fetch: sportarr() });
+    assert.deepEqual(ids(search(h, q)), eplTriple("ev-2494022"), q);
+  }
+});
+
+test("a release name's date picks the game on that day", () => {
+  const day = daysAgo(40).slice(0, 10);
+  for (const q of [`English_Premier_League_${day}_Arsenal_vs_Chelsea`, `EPL.${day.replace(/-/g, ".")}.Arsenal.vs.Chelsea.1080p.WEB.h264`]) {
+    const h = host({ settings: { leagues: "" }, fetch: sportarr() });
+    assert.deepEqual(ids(search(h, q)), eplTriple("ev-2494022"), q);
+  }
+  const ufcDay = daysAgo(30).slice(0, 10).replace(/-/g, ".");
+  const h = host({ settings: { leagues: "" }, fetch: sportarr() });
+  assert.deepEqual(ids(search(h, `UFC.300.Pereira.vs.Hill.${ufcDay}.1080p.WEB`)), eventTriple("ev-1967781"));
+});
+
+test("TheSportsDB as the source finds a team by id and by name", () => {
+  const h = host({
+    settings: { source: "thesportsdb", leagues: "" }, secrets: { theSportsDbKey: "k" },
+    fetch: (req) => {
+      const ev = { idEvent: "2494142", strEvent: "Arsenal vs Bournemouth", strTimestamp: daysAgo(3), dateEvent: daysAgo(3).slice(0, 10), idLeague: "4328", strSeason: season };
+      if (/lookupteam\.php\?id=133604$/.test(req.url)) return { status: 200, body: JSON.stringify({ teams: [{ idTeam: "133604", strTeam: "Arsenal" }] }) };
+      if (/searchteams\.php\?t=Arsenal$/.test(req.url)) return { status: 200, body: JSON.stringify({ teams: [{ idTeam: "133604", strTeam: "Arsenal" }] }) };
+      if (/eventslast\.php\?id=133604$/.test(req.url)) return { status: 200, body: JSON.stringify({ results: [ev] }) };
+      if (/lookupleague\.php\?id=4328$/.test(req.url)) return { status: 200, body: JSON.stringify({ leagues: [{ idLeague: "4328", strLeague: "English Premier League", strSport: "Soccer", strSportFormat: "TeamvsTeam", strCurrentSeason: season }] }) };
+      if (/eventsseason\.php/.test(req.url)) return { status: 200, body: JSON.stringify({ events: [ev] }) };
+      return { status: 404, body: "" };
+    },
+  });
+  assert.deepEqual(ids(search(h, "https://www.thesportsdb.com/team/133604-arsenal")), eplTriple("ts-2494142"));
+  assert.deepEqual(ids(search(h, "Arsenal")), eplTriple("ts-2494142"));
+  assert.deepEqual(ids(search(h, "tm-000006")), []); // sportarr ids mean nothing to TheSportsDB
 });

@@ -8,7 +8,7 @@
 (function () {
   "use strict";
 
-  var VERSION = "0.2.0";
+  var VERSION = "0.3.0";
   var PLUGIN_ID = "community.sports-replays";
   var KIND = "sports";
   var API = "https://sportarr.net/api/v2/json";
@@ -934,30 +934,43 @@
   // ---------- search and item details ----------
   // Ether asks /search live when a viewer searches the library (browse.liveSearch) and stores
   // what comes back, parents first, so a league that is not in the settings can still be found.
-  // A query that names one league or event is looked up exactly:
+  // A query that names one league, team or event is looked up exactly:
   //   https://www.thesportsdb.com/event/<id>[-name], /event.php?e=<id>  -> that event
   //   https://www.thesportsdb.com/league/<id>[-name], /league.php?l=<id> -> that league
-  //   ts-<id>, ev-<id>, or a bare number of 5 or more digits             -> that event
+  //   https://www.thesportsdb.com/team/<id>[-name], /team.php?t=<id>     -> that team's recent events
+  //   ts-<id>, ev-<id>                                                    -> that event
+  //   a bare number of 5 to 9 digits -> that event, or else the team with that TheSportsDB id
+  //   tm-<id> (sportarr's team id)                                        -> that team's recent events
   //   lg-<key>[.<show>] (also sportarr's lg-000079)                       -> that league
   //   se-<key>.<show|_>.<season>                                          -> that season
-  // Anything else is searched as text: matching events, and a league whose name matches.
+  // Anything else is searched as text: matching events (both team orders for "A vs B", "A v B"
+  // or "B @ A"; a release name's date narrows them), a league whose name matches, and the recent
+  // events of a team whose name matches.
   function parseLookup(raw) {
     var q = String(raw || "").trim(), m;
     if (!q || q.length > 300 || /\s/.test(q)) return null;
-    m = /^(?:https?:\/\/)?(?:www\.)?thesportsdb\.com\/(event|league)\/(\d+)(?:[-\/?#].*)?$/i.exec(q);
-    if (m) return m[1].toLowerCase() === "event" ? { type: "event", ref: m[2] } : { type: "league", key: m[2], show: "" };
-    m = /^(?:https?:\/\/)?(?:www\.)?thesportsdb\.com\/(event|league)\.php\?(?:[^#]*&)?(e|l|id)=(\d+)(?:[&#].*)?$/i.exec(q);
-    if (m) return m[1].toLowerCase() === "event" ? { type: "event", ref: m[3] } : { type: "league", key: m[3], show: "" };
+    m = /^(?:https?:\/\/)?(?:www\.)?thesportsdb\.com\/(event|league|team)\/(\d+)(?:[-\/?#].*)?$/i.exec(q);
+    if (m) return linked(m[1], m[2]);
+    m = /^(?:https?:\/\/)?(?:www\.)?thesportsdb\.com\/(event|league|team)\.php\?(?:[^#]*&)?(e|l|t|id)=(\d+)(?:[&#].*)?$/i.exec(q);
+    if (m) return linked(m[1], m[3]);
     m = /^ts-(\d+)$/i.exec(q);
     if (m) return { type: "event", ref: m[1] };
     m = /^ev-(\d+)$/i.exec(q);
     if (m) return { type: "event", ref: "ev-" + m[1] };
-    if (/^\d{5,9}$/.test(q)) return { type: "event", ref: q };
+    m = /^tm-(\d+)$/i.exec(q);
+    if (m) return { type: "team", ref: "tm-" + m[1] };
+    if (/^\d{5,9}$/.test(q)) return { type: "event", ref: q, bare: true };
     var se = parseSeason(q);
     if (se) return { type: "season", key: se.key, show: se.show, season: se.season };
     var r = parseRoot(q);
     if (r) return { type: "league", key: /^0\d+$/.test(r.key) ? "h" + r.key : r.key, show: r.show };
     return null;
+  }
+  function linked(page, id) {
+    page = page.toLowerCase();
+    if (page === "event") return { type: "event", ref: id };
+    if (page === "team") return { type: "team", ref: id };
+    return { type: "league", key: id, show: "" };
   }
   // The league of a catalogue event row: TheSportsDB ids are numbers, sportarr's are "lg-000079".
   function leagueOfRow(row) {
@@ -998,6 +1011,107 @@
     cachePut(key, out, 36e5);
     return out;
   }
+  // ---------- teams ----------
+  // A team as both sources describe it: sportarr's id (tm-000006) with TheSportsDB's (133604) beside it.
+  function slimTeam(r) {
+    var alt = String(r.strAlternate || "").split(",").map(norm).filter(Boolean);
+    return { id: String(r.idTeam || ""), tsdb: String(r.tsdbId || (useTsdb() ? r.idTeam : "") || ""), name: String(r.strTeam || ""), names: [norm(r.strTeam), norm(r.strTeamShort)].concat(alt).filter(Boolean) };
+  }
+  function lookupTeam(ref) {
+    var c = cacheGet("tm:" + ref);
+    if (c) return c.none ? null : c;
+    var rows;
+    if (useTsdb()) {
+      if (!/^\d+$/.test(ref)) return null; // sportarr team ids mean nothing to TheSportsDB
+      rows = tsdbGet("lookupteam.php", "id=" + encodeURIComponent(ref));
+    } else {
+      rows = apiGet("/lookup/team/" + encodeURIComponent(ref));
+    }
+    var t = rows.length && rows[0] && rows[0].idTeam ? slimTeam(rows[0]) : null;
+    cachePut("tm:" + ref, t || { none: true }, t ? 7 * 864e5 : 864e5);
+    return t;
+  }
+  // A team whose name (or short or alternate name) is exactly the query. Cached like league searches.
+  function searchTeam(name) {
+    var want = norm(name);
+    var c = cacheGet("tms:" + want);
+    if (c) return c.none ? null : c;
+    var rows = useTsdb() ? tsdbGet("searchteams.php", "t=" + encodeURIComponent(name)) : apiGet("/search/team/" + encodeURIComponent(name));
+    var t = null;
+    for (var i = 0; i < rows.length && !t; i++) {
+      var s = rows[i] && rows[i].idTeam ? slimTeam(rows[i]) : null;
+      if (s && s.names.indexOf(want) >= 0) t = s;
+    }
+    cachePut("tms:" + want, t || { none: true }, t ? 7 * 864e5 : 864e5);
+    return t;
+  }
+  // A team's finished events, newest first: sportarr's previous-events list, or TheSportsDB's last events.
+  function teamEventRows(team) {
+    var key = "tme:" + team.id;
+    var c = cacheGet(key);
+    if (c) return c;
+    var rows;
+    if (useTsdb()) {
+      rows = tsdbGet("eventslast.php", "id=" + encodeURIComponent(team.id));
+      for (var t = 0; t < rows.length; t++) if (rows[t] && rows[t].idEvent) rows[t].idEvent = "ts-" + rows[t].idEvent;
+    } else {
+      rows = apiGet("/schedule/previous/team/" + encodeURIComponent(team.id));
+    }
+    var now = Math.floor(nowMs() / 1000), out = [];
+    for (var i = 0; i < rows.length; i++) {
+      var ev = slimEvent(rows[i]);
+      if (!ev.id || !ev.t || !ev.ts || ev.ts > now) continue;
+      out.push({ idEvent: ev.id, idLeague: String(rows[i].idLeague || ""), strSeason: String(rows[i].strSeason || ""), ts: ev.ts });
+    }
+    out.sort(function (a, b) { return b.ts - a.ts; });
+    out = out.slice(0, 8);
+    cachePut(key, out, 36e5);
+    return out;
+  }
+  // Search rows to items, parents first, while the request budget and the live-search wait allow.
+  var SEARCH_BUDGET_MS = 1600;
+  function rowsToItems(rows, settings, out, deadline) {
+    for (var r = 0; r < rows.length; r++) {
+      if (out.length && nowMs() > deadline) break;
+      // Out of request budget part-way: keep what is ready.
+      try { var got = eventWithParents(leagueOfRow(rows[r]), rows[r].strSeason, rows[r].idEvent, settings); for (var i = 0; i < got.length; i++) out.push(got[i]); }
+      catch (e) { if (e && e.name === "RateLimited" && out.length) break; throw e; }
+    }
+    return out;
+  }
+  function teamItems(team, settings, deadline) {
+    return team ? rowsToItems(teamEventRows(team), settings, [], deadline) : [];
+  }
+
+  // "A vs B", "A v B", "A versus B" and "B @ A" name a game. Events are titled "Home vs Away", and a
+  // viewer may have the teams the other way round, so both orders are tried (the second only when the
+  // first finds nothing).
+  function gameQueries(query) {
+    var m = /^(.+?)\s+(vs\.?|v\.?|versus|@)\s+(.+)$/i.exec(query);
+    if (!m || /^\d+$/.test(m[1]) || /^\d+$/.test(m[3])) return [query];
+    var a = m[1].trim(), b = m[3].trim();
+    if (m[2] === "@") { var t = a; a = b; b = t; }
+    return [a + " vs " + b, b + " vs " + a];
+  }
+  // A release or file name: League_2024-04-13_Home_vs_Away, UFC.300.2024.04.13.1080p.WEB. The date
+  // narrows the events; the words beside it are what is searched.
+  var RELEASE_JUNK = /^(?:\d{3,4}p|web|webrip|web-dl|webdl|hdtv|x26[45]|h26[45]|hevc|aac|ppv|proper|repack|internal|mkv|mp4|eng|english|\[.*)$/i;
+  function parseDated(query) {
+    var m = /(?:^|[\s._-])((?:19|20)\d{2})[\s._-](\d{2})[\s._-](\d{2})(?=$|[\s._-])/.exec(query);
+    if (!m) return null;
+    var day = Date.parse(m[1] + "-" + m[2] + "-" + m[3] + "T12:00:00Z");
+    if (!day) return null;
+    var before = query.slice(0, m.index), after = query.slice(m.index + m[0].length);
+    var words = function (s) {
+      var out = [], parts = s.replace(/[._]+/g, " ").split(/\s+/);
+      for (var i = 0; i < parts.length; i++) { if (!parts[i]) continue; if (RELEASE_JUNK.test(parts[i])) break; out.push(parts[i]); }
+      return out.join(" ").replace(/^[-\s]+|[-\s]+$/g, "");
+    };
+    var a = words(after), b = words(before);
+    var text = /\s(vs\.?|v\.?|versus|@)\s/i.test(" " + a + " ") ? a : b || a;
+    return text.length >= 3 ? { text: text, day: Math.floor(day / 1000) } : null;
+  }
+
   // One finished event with its league root and season, the way the sync lists them.
   function eventWithParents(league, season, eventId, settings) {
     if (!league || !season || !eventId) return [];
@@ -1040,7 +1154,8 @@
     for (var e = evs.length - 1; e >= 0; e--) out.push(eventItem(league, show, season, evs[e], e + 1));
     return out;
   }
-  function lookupItems(lk, settings, limit) {
+  function lookupItems(lk, settings, limit, deadline) {
+    if (lk.type === "team") return teamItems(lookupTeam(lk.ref), settings, deadline || nowMs() + SEARCH_BUDGET_MS);
     if (lk.type === "event") {
       var row = lookupEventRow(lk.ref);
       return row ? eventWithParents(leagueOfRow(row), String(row.strSeason || ""), String(row.idEvent || ""), settings) : [];
@@ -1050,19 +1165,31 @@
     if (lk.type === "season") return seasonWithChildren(league, lk.show, lk.season, settings);
     return leagueWithChildren(league, lk.show, settings, limit);
   }
-  function textItems(query, settings, limit) {
+  function textItems(query, settings, limit, deadline) {
     var out = [];
     var add = function (items) { for (var i = 0; i < items.length; i++) out.push(items[i]); };
-    // Leagues first: a league search is cached for a week (misses for a day).
-    var league = useTsdb() ? (KNOWN_IDS[norm(query)] ? lookupLeague(KNOWN_IDS[norm(query)]) : null) : searchLeague(query);
-    if (league) add(leagueWithChildren(league, "", settings, Math.min(limit, 20)));
-    var rows = searchEventRows(query);
-    for (var r = 0; r < rows.length; r++) {
-      // Out of request budget part-way: keep what is ready.
-      try { add(eventWithParents(leagueOfRow(rows[r]), rows[r].strSeason, rows[r].idEvent, settings)); }
-      catch (e) { if (e && e.name === "RateLimited" && out.length) break; throw e; }
+    var dated = parseDated(query);
+    var games = gameQueries(dated ? dated.text : query);
+    if (games.length === 1 && !dated) {
+      // Leagues first: a league search is cached for a week (misses for a day).
+      var league = useTsdb() ? (KNOWN_IDS[norm(query)] ? lookupLeague(KNOWN_IDS[norm(query)]) : null) : searchLeague(query);
+      if (league) add(leagueWithChildren(league, "", settings, Math.min(limit, 20)));
+      // Then a team of that exact name, with its recent finished events (searches cached the same way).
+      if (!league && query.split(/\s+/).length <= 5) {
+        try { add(teamItems(searchTeam(query), settings, deadline)); }
+        catch (e) { if (!(e && e.name === "RateLimited" && out.length)) throw e; }
+      }
     }
-    return out;
+    var rows = [];
+    for (var g = 0; g < games.length && !rows.length; g++) {
+      if (g > 0 && nowMs() > deadline) break;
+      rows = searchEventRows(games[g]);
+      if (dated) {
+        var near = rows.filter(function (x) { return Math.abs(x.ts - dated.day) <= 36 * 3600; });
+        if (near.length) rows = near;
+      }
+    }
+    return rowsToItems(rows, settings, out, deadline);
   }
   function uniqueCapped(items, limit) {
     var seen = {}, out = [];
@@ -1077,20 +1204,23 @@
     var query = String(body.query || "").trim();
     if (query.length < 3) return json(200, { items: [] });
     var limit = Math.max(3, Math.min(parseInt(body.limit, 10) || 50, 200));
+    var deadline = nowMs() + SEARCH_BUDGET_MS;
     var lk = parseLookup(query), items = [];
     if (lk) {
-      items = lookupItems(lk, settings, limit);
+      items = lookupItems(lk, settings, limit, deadline);
+      // A bare number that is no finished event may be a team's TheSportsDB id.
+      if (!items.length && lk.bare) items = lookupItems({ type: "team", ref: lk.ref }, settings, limit, deadline);
       if (items.length) {
         var key = items[0].hints && items[0].hints.key;
         if (key) markOpen(String(key));
         return json(200, { items: uniqueCapped(items, limit) });
       }
       // A link that names nothing may still carry the name: /event/1967781-ufc-300-pereira-vs-hill.
-      var words = /thesportsdb\.com\/(?:event|league)\/\d+-([^\/?#]+)/i.exec(query);
+      var words = /thesportsdb\.com\/(?:event|league|team)\/\d+-([^\/?#]+)/i.exec(query);
       query = words ? words[1].replace(/[-_]+/g, " ").trim() : "";
       if (query.length < 3) return json(200, { items: [] });
     }
-    return json(200, { items: uniqueCapped(textItems(query, settings, limit), limit) });
+    return json(200, { items: uniqueCapped(textItems(query, settings, limit, deadline), limit) });
   }
   // GET details for one stored item (the conformance check asks for the first root).
   function itemDetail(rawId, settings) {

@@ -19,9 +19,13 @@ Event ids differ between the two sources, so switching source lists the events a
 
 Searching the library also asks the catalogue live (`browse.liveSearch`), and Ether keeps what it finds, so a league that is not in the settings can still be found.
 
-- A TheSportsDB event link (`thesportsdb.com/event/<id>[-name]`, `event.php?e=<id>`), `ts-<id>`, `ev-<id>` (sportarr) or a bare event number of 5 or more digits returns that event with its league and season. Upcoming events are not listed.
+- A TheSportsDB event link (`thesportsdb.com/event/<id>[-name]`, `event.php?e=<id>`), `ts-<id>`, `ev-<id>` (sportarr) or a bare number of 5 to 9 digits returns that event with its league and season. Upcoming events are not listed.
+- A TheSportsDB team link (`thesportsdb.com/team/<id>[-name]`, `team.php?t=<id>`), `tm-<id>` (sportarr) or a bare number that is no finished event but is a team's TheSportsDB id returns that team's recent finished events (up to eight, newest first), each with its league and season.
 - A TheSportsDB league link (`thesportsdb.com/league/<id>[-name]`, `league.php?l=<id>`) or `lg-<key>[.<show>]` returns the league, its listed seasons and the newest season's events; `se-<key>.<show>.<season>` returns that season.
-- Other words search events (one request, cached for an hour) and league names (cached for a week). A link that names nothing is searched by the name in it.
+- Other words search events (one request, cached for an hour), league names and team names (cached for a week). A team whose name, short name or other name is exactly the words brings its recent finished events.
+- "Arsenal vs Chelsea", "Arsenal v Chelsea", "Arsenal versus Chelsea" and "Chelsea @ Arsenal" find the game; when the first order finds nothing the teams are tried the other way round.
+- A release or file name with a date (`English_Premier_League_2024-04-14_Arsenal_vs_Chelsea`, `UFC.300.2024.04.13.1080p.WEB`) searches the words beside the date and keeps the events on that day when there are any.
+- A link that names nothing is searched by the name in it. A search stops adding events after about 1.6 seconds so it fits Ether's live-search wait.
 
 Searches share the catalogue's request pacing with the sync.
 

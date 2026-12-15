@@ -4,9 +4,9 @@ Content plugins for [Ether](https://github.com/braedonsaunders/ether). Each fold
 
 | Folder | Plugin id | Version | What it adds |
 | --- | --- | --- | --- |
-| `sports-replays/` | `community.sports-replays` | 0.2.0 | A Sports Replays library: replays of finished events, as leagues, seasons and events. Schedules come from the sportarr.net public metadata service, or from TheSportsDB with the owner's API key. For live games use Ether's built-in Sports plugin. |
+| `sports-replays/` | `community.sports-replays` | 0.3.0 | A Sports Replays library: replays of finished events, as leagues, seasons and events. Schedules come from the sportarr.net public metadata service, or from TheSportsDB with the owner's API key. For live games use Ether's built-in Sports plugin. |
 | `seasonal-themes/` | `community.october.halloween` | 2.0.0 | Holiday and birthday decorations on the console, the viewer portal and Jellyfin Web, a daily greeting, and a movie and a TV collection per occasion. Formerly October After Dark. Needs the seasons hook proposed upstream. |
-| `theporndb/` | `community.theporndb.adult` | 1.17.1 | An Adult library from ThePornDB (scenes, movies, JAV), optional hentai from AniList, and a Live Cams tab. Needs the owner's own ThePornDB token. |
+| `theporndb/` | `community.theporndb.adult` | 1.18.0 | An Adult library from ThePornDB (scenes, movies, JAV), optional hentai from AniList, and a Live Cams tab. Needs the owner's own ThePornDB token. |
 | `books/` | `ether.books` | 1.1.3 | Books, Audiobooks and Comics & Manga libraries. Not in the marketplace, see below. |
 | `music/` | `ether.music` | 0.1.16 | A Music library. Not in the marketplace, see below. |
 
@@ -30,12 +30,14 @@ The Books changes (1.0.6 – 1.0.11) were made in `books/dist/plugin.js`, the bu
 
 ### `community.theporndb.adult`
 
+- 1.18.0: live search finds performers, studios and directors. A `theporndb.net/performers/…` link (numeric id, UUID or slug), `performer_<id>` or a bare number of 5 to 9 digits (read as a performer id; a number that is no performer is searched as text) lists that performer's newest scenes, movies and JAV. `/performer-sites/…` links lead to the performer too. A `/sites/…` or `/networks/…` link or `site_<id>` lists the studio's newest titles, and a `/directors/…` link or `director_<id>` the director's. A plain name that is exactly a performer or studio adds their newest titles ahead of the text matches. A 16 character scene hash, a JAV code such as `ABP-123`, a release name such as `Site.2023-01-01.Name.XXX`, a studio's own scene link and a `myanimelist.net/anime/<id>` link are found too.
 - 1.17.1: ThePornDB now refuses more than 25 results per page (HTTP 422), so the newest-releases sync was skipping scenes, movies and JAV. Pages are now 25 long, and the page limits are four times higher so a sync still reaches as far back.
 - 1.17.0: live search is on. A pasted `theporndb.net/scenes/…`, `/movies/…` or `/jav/…` link (slug or UUID), a bare UUID, an item id (`scene_<id>`, `movie_<id>`, `jav_<id>`, `hentai_<id>[-<episode>]`) or an `anilist.co/anime/<id>` link finds that exact title, which Ether then keeps in the library. An unknown slug is searched by its words; other text runs the normal search.
 - 1.16.3: when ThePornDB refuses the date-filtered newest-releases listing (HTTP 422), the sync reads the plain newest-first listing and stops at the window's start; if that is refused too, the kind is skipped for the pass, ThePornDB's reason is logged, and the next pass reads those days again. Errors now carry the reason ThePornDB gives. Tests in `tests/theporndb/`.
 
 ### `community.sports-replays`
 
+- 0.3.0: live search finds teams. A `thesportsdb.com/team/<id>` link, `team.php?t=<id>`, `tm-<id>`, a bare TheSportsDB team id or a team's exact name returns its recent finished events with their leagues and seasons. "A vs B", "A v B" and "B @ A" find the game in either team order, and a release name's date picks the game on that day.
 - 0.2.0: live search. A TheSportsDB event or league link, `ts-<id>`, `ev-<id>`, a bare event number, `lg-…` or `se-…` finds that exact event, league or season with its parents, so Ether keeps it in the library even when the league is not in the settings; other words search events and league names. New `items/{id}` detail route.
 - 0.1.4: renamed from `community.sports` / "Sports". The TheSportsDB key is a secret. A missing or refused key stops the sync at once (400 / 401) instead of retrying. The connection test checks the selected source. The first sync pages the top level by league so it stays inside the request budget. A `/changes` feed refreshes only leagues in use, so an unused library makes no requests. Fighting and wrestling leagues share the Combat shelf. Derbies (Manchester United v Manchester City) are told apart. Month-name dates are read. A year-only release with the teams the other way round is no longer matched. Permissions: `sources` is now `search`. The `probe` action is gone. Tests in `tests/sports-replays/`.
 
