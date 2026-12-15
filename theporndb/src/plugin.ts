@@ -2886,7 +2886,9 @@ export function handle(req: PluginRequest) {
       return handleSearch(body, settings);
     }
     if (req.path === "/ether/v1/kinds/adult/expand") {
-      return runInBackground(() => handleExpand(body, settings));
+      // A viewer opening a performer, studio or tag page waits for this, so
+      // it is not held to the background share.
+      return handleExpand(body, settings);
     }
     if (req.path === "/ether/v1/kinds/adult/changes") {
       return runInBackground(() => handleChanges(body, settings));

@@ -112,3 +112,11 @@ test("the sync spends at most 14 requests a minute and leaves the rest for searc
   globalThis.handle({ method: "POST", path: "/ether/v1/kinds/adult/search", body: JSON.stringify({ query: "some scene title", limit: 25 }) });
   assert.ok(h.urls.length > 14, "search made no request");
 });
+
+test("opening a performer page is not held back by the sync's share", () => {
+  const h = host(() => false);
+  h.changes("2026-10-01");
+  assert.equal(h.urls.length, 14);
+  globalThis.handle({ method: "POST", path: "/ether/v1/kinds/adult/expand", body: JSON.stringify({ facet: "performers", value: "Toa Kiyomiya", valueId: 1 }) });
+  assert.ok(h.urls.length > 14, "expand made no request");
+});

@@ -3282,7 +3282,7 @@ var __plugin = (() => {
         return handleSearch(body, settings);
       }
       if (req.path === "/ether/v1/kinds/adult/expand") {
-        return runInBackground(() => handleExpand(body, settings));
+        return handleExpand(body, settings);
       }
       if (req.path === "/ether/v1/kinds/adult/changes") {
         return runInBackground(() => handleChanges(body, settings));
