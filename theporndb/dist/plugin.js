@@ -785,6 +785,11 @@ var __plugin = (() => {
     );
     return Array.isArray(data?.Page?.media) ? data.Page.media : [];
   }
+  function lookupMal(idMal) {
+    const data = anilist(`query($id:Int){Media(idMal:$id,type:ANIME){${MEDIA_FIELDS} isAdult}}`, { id: idMal });
+    const m = data?.Media;
+    return m && m.isAdult ? m : null;
+  }
   function lookup(id) {
     const data = anilist(`query($id:Int){Media(id:$id,type:ANIME){${MEDIA_FIELDS} isAdult}}`, { id });
     const m = data?.Media;
@@ -1810,70 +1815,367 @@ var __plugin = (() => {
     return jsonResponse(200, hasMore ? { items: out, nextCursor: encodeCursor({ k, phase, n, page, ceil }) } : { items: out });
   }
   var UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-  var TPDB_LINK_RE = /^(?:https?:\/\/)?(?:www\.|api\.)?theporndb\.net\/(scenes|movies|jav)\/([^\/?#\s]+)\/?(?:[?#].*)?$/i;
+  var TPDB_LINK_RE = /^(?:https?:\/\/)?(?:www\.|api\.)?theporndb\.net\/(scenes|movies|jav|performers|performer-sites|sites|networks|directors)\/([^\/?#\s]+)(\/[^?#\s]*)?(?:[?#].*)?$/i;
   var ANILIST_LINK_RE = /^(?:https?:\/\/)?(?:www\.)?anilist\.co\/anime\/(\d{1,9})(?:[\/?#].*)?$/i;
+  var MAL_LINK_RE = /^(?:https?:\/\/)?(?:www\.)?myanimelist\.net\/anime\/(\d{1,9})(?:[\/?#].*)?$/i;
   var OWN_ID_RE = /^(scene|movie|jav)_([a-z0-9][a-z0-9-]{1,127})$/i;
   var OWN_HENTAI_ID_RE = /^hentai_(\d{1,9})(?:-(\d{1,5}))?$/i;
+  var OWN_ENTITY_RE = /^(performer|site|director)_([a-z0-9][a-z0-9-]{0,127})$/i;
+  var BARE_NUMBER_RE = /^\d{5,9}$/;
+  var SCENE_HASH_RE = /^[0-9a-f]{16}$/i;
+  var JAV_CODE_RE = /^([a-z]{2,6})(-?)(\d{2,6})([a-z]?)$/i;
+  var RELEASE_DATE_RE = /(?:^|[\s._-])(?:\d{4}|\d{2})[._-]\d{2}[._-]\d{2}(?:$|[\s._-])/;
+  var OTHER_LINK_RE = /^(?:https?:\/\/|www\.)[^\s\/]+\.[^\s\/]+(?:\/\S*)?$/i;
+  function isSlugId(id) {
+    return !UUID_RE.test(id) && !/^\d+$/.test(id);
+  }
   function parseSearchLookup(raw) {
     const q = String(raw || "").trim();
-    if (!q || q.length > 400 || /\s/.test(q)) return null;
+    if (!q || q.length > 400) return null;
+    if (/\s/.test(q)) {
+      return RELEASE_DATE_RE.test(q) && /[a-z]/i.test(q) ? { source: "parse", text: q } : null;
+    }
     let m = TPDB_LINK_RE.exec(q);
     if (m) {
-      const kind = m[1].toLowerCase() === "scenes" ? "scene" : m[1].toLowerCase() === "movies" ? "movie" : "jav";
+      const section = m[1].toLowerCase();
       let id = m[2];
       try {
         id = decodeURIComponent(id);
       } catch {
         return null;
       }
-      if (!validTpdbId(id)) return null;
-      return { source: "tpdb", kind, id, slug: !UUID_RE.test(id) && !/^\d+$/.test(id) };
+      if (!/^[a-z0-9][a-z0-9-]{0,127}$/i.test(id)) return null;
+      if (section === "performers") return { source: "performer", id, bare: false };
+      if (section === "performer-sites") return { source: "performerSite", id };
+      if (section === "sites" || section === "networks") return { source: "site", id };
+      if (section === "directors") return { source: "director", id };
+      if (m[3] && m[3] !== "/" || !validTpdbId(id)) return null;
+      const kind = section === "scenes" ? "scene" : section === "movies" ? "movie" : "jav";
+      return { source: "tpdb", kind, id, slug: isSlugId(id) };
     }
     m = ANILIST_LINK_RE.exec(q);
     if (m) return { source: "anilist", mediaId: Number(m[1]), episode: 0 };
+    m = MAL_LINK_RE.exec(q);
+    if (m) return { source: "mal", malId: Number(m[1]) };
     m = OWN_HENTAI_ID_RE.exec(q);
     if (m) return { source: "anilist", mediaId: Number(m[1]), episode: m[2] ? Number(m[2]) : 0 };
     m = OWN_ID_RE.exec(q);
     if (m) return { source: "tpdb", kind: m[1].toLowerCase(), id: m[2], slug: false };
+    m = OWN_ENTITY_RE.exec(q);
+    if (m) {
+      const which = m[1].toLowerCase();
+      if (which === "performer") return { source: "performer", id: m[2], bare: false };
+      return which === "site" ? { source: "site", id: m[2] } : { source: "director", id: m[2] };
+    }
     if (UUID_RE.test(q)) return { source: "tpdb", kind: "scene", id: q, slug: false };
+    if (BARE_NUMBER_RE.test(q)) return { source: "performer", id: String(Number(q)), bare: true };
+    if (SCENE_HASH_RE.test(q)) return { source: "hash", hash: q.toLowerCase() };
+    m = JAV_CODE_RE.exec(q);
+    if (m && (m[2] === "-" || m[3].length >= 3)) {
+      return { source: "sku", code: `${m[1]}-${m[3]}${m[4]}`.toUpperCase() };
+    }
+    if (OTHER_LINK_RE.test(q)) {
+      if (/^(?:https?:\/\/)?(?:[^\/]*\.)?(?:theporndb\.net|anilist\.co|myanimelist\.net)(?:[\/?#]|$)/i.test(q)) return null;
+      return { source: "url", url: /^https?:\/\//i.test(q) ? q : "https://" + q };
+    }
+    if (RELEASE_DATE_RE.test(q) && /[a-z]/i.test(q)) return { source: "parse", text: q };
+    const parts = q.split(/[._]+/).filter(Boolean);
+    if (parts.length >= 3 && /[a-z]/i.test(q) && !/[\/@:]/.test(q)) return { source: "parse", text: q };
     return null;
   }
-  function lookupExact(lk, settings, apiKey) {
-    if (lk.source === "anilist") {
-      if (!settings.includeHentai) return [];
-      const media = lookup(lk.mediaId);
-      const items = media ? episodeItems(media) : [];
-      if (lk.episode > 0) return items.filter((x) => x.id === `hentai_${lk.mediaId}-${lk.episode}`);
-      return items;
+  function entityFrom(rec, extraNames = []) {
+    if (!rec || typeof rec !== "object") return null;
+    const num = Number(rec._id ?? (typeof rec.id === "number" ? rec.id : NaN));
+    const uuid = typeof rec.id === "string" && UUID_RE.test(rec.id) ? rec.id.toLowerCase() : typeof rec.uuid === "string" ? rec.uuid.toLowerCase() : "";
+    const names = [];
+    for (const n of [rec.name, rec.full_name, ...extraNames]) {
+      const s = scalarString(n).toLowerCase();
+      if (s && !names.includes(s)) names.push(s);
     }
-    if (!apiKey || !tpdbKinds(settings).includes(lk.kind)) return [];
+    if (!(num > 0) && !uuid) return null;
+    return { num: num > 0 ? Math.trunc(num) : 0, uuid, names };
+  }
+  function personMatches(p, who) {
+    if (!p || typeof p !== "object") return false;
+    for (const x of [p, p.parent]) {
+      if (!x || typeof x !== "object") continue;
+      if (who.uuid && String(x.id || "").toLowerCase() === who.uuid) return true;
+      if (who.num > 0 && Number(x._id ?? x.id) === who.num) return true;
+      const name = scalarString(x.name).toLowerCase();
+      if (name && who.names.includes(name)) return true;
+    }
+    return false;
+  }
+  function credits(row, field, who) {
+    const cast = row?.[field];
+    if (!Array.isArray(cast)) return true;
+    return cast.some((p) => personMatches(p, who));
+  }
+  function onSite(row, site) {
+    const ids = [Number(row?.site_id)];
+    const s = row?.site;
+    if (!s || typeof s !== "object") return Number.isFinite(ids[0]) ? ids[0] === site.num : true;
+    ids.push(Number(s.id), Number(s.parent_id), Number(s.network_id), Number(s.parent?.id), Number(s.network?.id));
+    if (ids.includes(site.num)) return true;
+    return [s.name, s.parent?.name, s.network?.name].some((n) => site.names.includes(scalarString(n).toLowerCase()));
+  }
+  function fetchRecord(path, apiKey) {
     try {
-      const doc = tpdbGet(`/${COLLECTIONS[lk.kind]}/${encodeURIComponent(lk.id)}`, apiKey);
-      const record = doc?.data && typeof doc.data === "object" ? doc.data : doc;
-      const item = normalizeRecord(lk.kind, record);
-      return item ? [item] : [];
+      const doc = tpdbGet(path, apiKey);
+      const rec = doc?.data && typeof doc.data === "object" && !Array.isArray(doc.data) ? doc.data : null;
+      return rec;
     } catch (err) {
-      if (err instanceof TpdbHttpError && err.status === 404) return [];
+      if (err instanceof TpdbHttpError && err.status === 404) return null;
       throw err;
     }
   }
+  function tpdbList(path, apiKey) {
+    try {
+      return tpdbGet(path, apiKey);
+    } catch (err) {
+      if (err instanceof TpdbHttpError && err.status === 404) return { data: [] };
+      throw err;
+    }
+  }
+  function resolvePerformer(id, apiKey) {
+    const rec = fetchRecord(`/performers/${encodeURIComponent(id)}`, apiKey);
+    return rec ? entityFrom(rec, Array.isArray(rec.aliases) ? rec.aliases.slice(0, 20) : []) : null;
+  }
+  function resolvePerformerSite(id, apiKey) {
+    const rec = fetchRecord(`/performer-sites/${encodeURIComponent(id)}`, apiKey);
+    if (!rec) return null;
+    if (rec.parent && typeof rec.parent === "object") {
+      return entityFrom(rec.parent, Array.isArray(rec.parent.aliases) ? rec.parent.aliases.slice(0, 20) : []);
+    }
+    return entityFrom(rec);
+  }
+  function resolveSite(id, apiKey) {
+    const rec = fetchRecord(`/sites/${encodeURIComponent(id)}`, apiKey);
+    if (!rec) return null;
+    const num = Number(rec.id);
+    if (!(num > 0)) return null;
+    return { num: Math.trunc(num), uuid: scalarString(rec.uuid).toLowerCase(), names: [rec.name, rec.short_name].map((n) => scalarString(n).toLowerCase()).filter(Boolean) };
+  }
+  function resolveDirector(id, apiKey) {
+    if (/^\d+$/.test(id)) return { num: Number(id), uuid: "", names: [] };
+    const words2 = UUID_RE.test(id) ? id : id.replace(/[-_]+/g, " ").trim();
+    const doc = tpdbList(`/directors?q=${encodeURIComponent(words2)}&per_page=10`, apiKey);
+    const rows = Array.isArray(doc?.data) ? doc.data : [];
+    const want = id.toLowerCase();
+    const hit = rows.find(
+      (r) => [r?.uuid, r?.slug, r?.id].some((v) => String(v ?? "").toLowerCase() === want) || String(r?.name || "").toLowerCase() === words2.toLowerCase()
+    );
+    if (!hit) return null;
+    const num = Number(hit.id);
+    if (!(num > 0)) return null;
+    return { num, uuid: scalarString(hit.uuid).toLowerCase(), names: [scalarString(hit.name).toLowerCase()].filter(Boolean) };
+  }
+  var NAME_CACHE_MS = 7 * 864e5;
+  function cachedEntity(key, find) {
+    const raw = kvGet2(key);
+    if (raw) {
+      try {
+        const v = JSON.parse(raw);
+        if (v && Number(v.at) > Date.now() - NAME_CACHE_MS) return v.e || null;
+      } catch {
+      }
+    }
+    const e = find();
+    kvPut2(key, JSON.stringify({ at: Date.now(), e }));
+    return e;
+  }
+  function performerByName(name, apiKey) {
+    return cachedEntity("tpdb:pname:" + name.toLowerCase(), () => {
+      const doc = tpdbList(`/performers?q=${encodeURIComponent(name)}&per_page=10`, apiKey);
+      const rows = Array.isArray(doc?.data) ? doc.data : [];
+      const want = name.toLowerCase();
+      const hit = rows.find((r) => String(r?.name || "").toLowerCase() === want);
+      return hit ? entityFrom(hit) : null;
+    });
+  }
+  function siteByName(name, apiKey) {
+    return cachedEntity("tpdb:sname:" + name.toLowerCase(), () => {
+      const doc = tpdbList(`/sites?q=${encodeURIComponent(name)}&per_page=10`, apiKey);
+      const rows = Array.isArray(doc?.data) ? doc.data : [];
+      const want = name.toLowerCase();
+      const hit = rows.find((r) => [r?.name, r?.short_name].some((n) => String(n || "").toLowerCase() === want));
+      const num = Number(hit?.id);
+      return num > 0 ? { num: Math.trunc(num), uuid: scalarString(hit.uuid).toLowerCase(), names: [want] } : null;
+    });
+  }
+  function entityFilter(facet, e) {
+    if (facet === "performer") return `performer_id=${e.num}`;
+    if (facet === "director") return `director_id=${e.num}`;
+    return `site_id=${e.num}&site_operation=${encodeURIComponent("Site/Parent/Network")}`;
+  }
+  function entityKeeps(facet, e, row) {
+    if (facet === "performer") return credits(row, "performers", e);
+    if (facet === "director") return credits(row, "directors", e);
+    return onSite(row, e);
+  }
+  function newestFirst(items) {
+    return items.sort((a, b) => Number(b.released || 0) - Number(a.released || 0));
+  }
+  function entityTitles(facet, e, kinds, apiKey, deadline, maxKinds = kinds.length) {
+    const out = [];
+    const seen = /* @__PURE__ */ new Set();
+    const add = (kind, rows) => {
+      let n2 = 0;
+      for (const row of rows) {
+        if (!entityKeeps(facet, e, row)) continue;
+        const item = normalizeRecord(kind, row);
+        if (item && !seen.has(item.id)) {
+          seen.add(item.id);
+          out.push(item);
+          n2++;
+        }
+      }
+      return n2;
+    };
+    const n = Math.min(kinds.length, maxKinds);
+    for (let i = 0; i < n && e.num > 0; i++) {
+      if (i > 0 && Date.now() > deadline) break;
+      const doc = tpdbList(`/${COLLECTIONS[kinds[i]]}?${entityFilter(facet, e)}&orderBy=recently_released&page=1&per_page=${BROWSE_PER_PAGE}`, apiKey);
+      add(kinds[i], Array.isArray(doc?.data) ? doc.data : []);
+    }
+    if (out.length === 0 && facet === "performer" && e.names.length > 0) {
+      for (let i = 0; i < n; i++) {
+        if ((i > 0 || e.num > 0) && Date.now() > deadline) break;
+        const doc = tpdbList(`/${COLLECTIONS[kinds[i]]}?q=${encodeURIComponent(e.names[0])}&orderBy=recently_released&page=1&per_page=${BROWSE_PER_PAGE}`, apiKey);
+        add(kinds[i], (Array.isArray(doc?.data) ? doc.data : []).filter((r) => Array.isArray(r?.performers)));
+      }
+    }
+    return newestFirst(out);
+  }
+  function listRows(query, kinds, apiKey, deadline) {
+    const out = [];
+    for (let i = 0; i < kinds.length; i++) {
+      if (i > 0 && (out.length > 0 || Date.now() > deadline)) break;
+      const doc = tpdbList(`/${COLLECTIONS[kinds[i]]}?${query}&page=1&per_page=${BROWSE_PER_PAGE}`, apiKey);
+      for (const row of Array.isArray(doc?.data) ? doc.data : []) {
+        const item = normalizeRecord(kinds[i], row);
+        if (item && !out.some((x) => x.id === item.id)) out.push(item);
+      }
+    }
+    return out;
+  }
+  function lookupExact(lk, settings, apiKey, deadline) {
+    if (lk.source === "anilist" || lk.source === "mal") {
+      if (!settings.includeHentai) return [];
+      const media = lk.source === "mal" ? lookupMal(lk.malId) : lookup(lk.mediaId);
+      const items = media ? episodeItems(media) : [];
+      if (lk.source === "anilist" && lk.episode > 0) return items.filter((x) => x.id === `hentai_${lk.mediaId}-${lk.episode}`);
+      return items;
+    }
+    const kinds = apiKey ? tpdbKinds(settings) : [];
+    if (kinds.length === 0) return [];
+    switch (lk.source) {
+      case "tpdb": {
+        if (!kinds.includes(lk.kind)) return [];
+        const rec = fetchRecord(`/${COLLECTIONS[lk.kind]}/${encodeURIComponent(lk.id)}`, apiKey);
+        const item = rec ? normalizeRecord(lk.kind, rec) : null;
+        return item ? [item] : [];
+      }
+      case "performer":
+      case "performerSite": {
+        const who = lk.source === "performer" ? resolvePerformer(lk.id, apiKey) : resolvePerformerSite(lk.id, apiKey);
+        return who ? entityTitles("performer", who, kinds, apiKey, deadline) : [];
+      }
+      case "site": {
+        const site = resolveSite(lk.id, apiKey);
+        return site ? entityTitles("site", site, kinds, apiKey, deadline) : [];
+      }
+      case "director": {
+        const who = resolveDirector(lk.id, apiKey);
+        return who ? entityTitles("director", who, kinds, apiKey, deadline) : [];
+      }
+      case "hash": {
+        if (!kinds.includes("scene")) return [];
+        let rec = fetchRecord(`/scenes/hash/${encodeURIComponent(lk.hash)}`, apiKey);
+        if (!rec && Date.now() <= deadline) rec = fetchRecord(`/scenes/hash/${encodeURIComponent(lk.hash)}?type=PHASH`, apiKey);
+        const item = rec ? normalizeRecord("scene", rec) : null;
+        return item ? [item] : [];
+      }
+      case "sku": {
+        const order = ["jav", "scene", "movie"].filter((k) => kinds.includes(k));
+        return listRows(`sku=${encodeURIComponent(lk.code)}`, order, apiKey, deadline);
+      }
+      case "parse":
+        return listRows(`parse=${encodeURIComponent(lk.text)}`, kinds, apiKey, deadline);
+      case "url":
+        return listRows(`url=${encodeURIComponent(lk.url)}`, kinds, apiKey, deadline);
+    }
+    return [];
+  }
+  function fallbackQuery(lk, query) {
+    const words2 = (s) => s.replace(/[-_.]+/g, " ").replace(/\s+/g, " ").trim();
+    switch (lk.source) {
+      case "anilist":
+      case "mal":
+      case "hash":
+        return "";
+      case "tpdb":
+        return lk.slug ? words2(lk.id) : query;
+      case "performer":
+        return lk.bare ? query : isSlugId(lk.id) ? words2(lk.id) : "";
+      case "performerSite":
+      case "site":
+      case "director":
+        return isSlugId(lk.id) ? words2(lk.id) : "";
+      case "sku":
+        return lk.code;
+      case "parse":
+        return words2(lk.text);
+      case "url": {
+        let url;
+        try {
+          url = new URL(lk.url);
+        } catch {
+          return "";
+        }
+        const segs = url.pathname.split("/").filter((s) => /[a-z]/i.test(s) && /[-_]/.test(s));
+        const last = segs.length > 0 ? words2(segs[segs.length - 1].replace(/\.[a-z0-9]{2,5}$/i, "")) : "";
+        if (last.split(" ").length >= 2) return last;
+        const labels = url.hostname.toLowerCase().replace(/^www\./, "").split(".");
+        return url.pathname.replace(/\/+$/, "") === "" && labels.length >= 2 && labels[0].length >= 3 ? labels[0] : "";
+      }
+    }
+    return "";
+  }
+  var SEARCH_BUDGET_MS = 1500;
+  var NAME_LOOKUP_RE = /^[\p{L}\p{M}][\p{L}\p{M}'’. &-]{1,58}[\p{L}\p{M}.]$/u;
+  function nameMatches(query, kinds, apiKey, deadline) {
+    if (!NAME_LOOKUP_RE.test(query) || query.split(/\s+/).length > 5 || kinds.length === 0) return [];
+    const out = [];
+    if (Date.now() <= deadline) {
+      const who = performerByName(query, apiKey);
+      if (who && Date.now() <= deadline) out.push(...entityTitles("performer", who, kinds, apiKey, 0, 1));
+    }
+    if (Date.now() <= deadline) {
+      const site = siteByName(query, apiKey);
+      if (site && Date.now() <= deadline) out.push(...entityTitles("site", site, kinds, apiKey, 0, 1));
+    }
+    return out;
+  }
   function handleSearch(body, settings) {
+    const started = Date.now();
+    const deadline = started + SEARCH_BUDGET_MS;
     let query = String(body.query || "").trim();
     const apiKey = getApiKey();
+    const limit = Math.max(1, Math.min(100, Number(body.limit || 25)));
     const lookup2 = parseSearchLookup(query);
     if (lookup2) {
       if (!body.cursor) {
-        const exact = lookupExact(lookup2, settings, apiKey);
-        if (exact.length > 0) return jsonResponse(200, { items: exact.slice(0, 100) });
+        const exact = lookupExact(lookup2, settings, apiKey, deadline);
+        const cap = lookup2.source === "anilist" || lookup2.source === "mal" ? 100 : limit;
+        if (exact.length > 0) return jsonResponse(200, { items: exact.slice(0, cap) });
       }
-      if (lookup2.source === "anilist") return jsonResponse(200, { items: [] });
-      if (lookup2.slug) query = lookup2.id.replace(/[-_]+/g, " ").trim();
+      query = fallbackQuery(lookup2, query);
     }
     const kinds = apiKey ? tpdbKinds(settings) : [];
     if (!query || kinds.length === 0 && !settings.includeHentai) {
       return jsonResponse(200, { items: [] });
     }
-    const limit = Math.max(1, Math.min(100, Number(body.limit || 25)));
     const cur = decodeCursor(body.cursor, { page: 1, off: 0 });
     const page = Math.max(1, Math.trunc(Number(cur.page) || 1));
     let off = Math.max(0, Math.trunc(Number(cur.off) || 0));
@@ -1907,21 +2209,34 @@ var __plugin = (() => {
         }
       }
     }
-    const slice = merged.slice(off, off + limit);
+    let lead = [];
+    if (!lookup2 && !body.cursor) {
+      try {
+        for (const item of nameMatches(query, kinds, apiKey, deadline)) {
+          if (!lead.some((x) => x.id === item.id)) lead.push(item);
+        }
+      } catch {
+      }
+      lead = lead.slice(0, limit);
+    }
+    const leadIds = new Set(lead.map((x) => x.id));
+    const room = limit - lead.length;
+    const slice = room > 0 ? merged.slice(off, off + room) : [];
     off += slice.length;
+    const items = lead.concat(slice.filter((x) => !leadIds.has(x.id)));
     if (off < merged.length) {
       return jsonResponse(200, {
-        items: slice,
+        items,
         nextCursor: encodeCursor({ page, off })
       });
     }
     if (anyHasMore && page < 20) {
       return jsonResponse(200, {
-        items: slice,
+        items,
         nextCursor: encodeCursor({ page: page + 1, off: 0 })
       });
     }
-    return jsonResponse(200, { items: slice });
+    return jsonResponse(200, { items });
   }
   function handleDetail(rawId) {
     const parsed = parseItemId(rawId);

@@ -276,6 +276,13 @@ export function search(query: string, limit: number): any[] {
   return Array.isArray(data?.Page?.media) ? data.Page.media : [];
 }
 
+// lookupMal finds a show by its MyAnimeList id (AniList stores it as idMal).
+export function lookupMal(idMal: number): any | null {
+  const data = anilist(`query($id:Int){Media(idMal:$id,type:ANIME){${MEDIA_FIELDS} isAdult}}`, { id: idMal });
+  const m = data?.Media;
+  return m && m.isAdult ? m : null;
+}
+
 export function lookup(id: number): any | null {
   const data = anilist(`query($id:Int){Media(id:$id,type:ANIME){${MEDIA_FIELDS} isAdult}}`, { id });
   const m = data?.Media;
