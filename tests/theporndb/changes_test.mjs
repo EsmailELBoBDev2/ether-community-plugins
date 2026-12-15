@@ -76,3 +76,24 @@ test("an accepted listing keeps the date filter and advances the cursor", () => 
   assert.ok(h.urls.every((u) => u.includes("date_operation")), h.urls.join("\n"));
   if (out.complete) assert.notEqual(out.nextCursor, "2026-11-28");
 });
+
+test("a rate limit part-way through keeps what was read and continues from there", () => {
+  const h = host(() => false);
+  const real = globalThis.ether.http.fetch;
+  globalThis.ether.http.fetch = (req) =>
+    new URL(req.url).searchParams.get("page") === "3" ? { status: 429, headers: { "Retry-After": "30" }, body: "" } : real(req);
+  const out = h.changes("2026-11-20");
+  assert.equal(out.status, 200);
+  assert.equal(out.complete, false);
+  assert.ok(Array.isArray(out.upserts));
+  const state = JSON.parse(out.nextCursor);
+  assert.equal(state.page, 3);
+  assert.equal(state.since, "2026-11-20");
+});
+
+test("a rate limit on the first request still answers 429", () => {
+  host(() => false);
+  globalThis.ether.http.fetch = () => ({ status: 429, headers: { "Retry-After": "30" }, body: "" });
+  const res = globalThis.handle({ method: "POST", path: "/ether/v1/kinds/adult/changes", body: JSON.stringify({ cursor: "2026-11-20", limit: 500 }) });
+  assert.equal(res.status, 429);
+});

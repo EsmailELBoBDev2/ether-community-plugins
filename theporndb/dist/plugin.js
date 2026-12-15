@@ -2316,6 +2316,9 @@ var __plugin = (() => {
         );
       } catch (err) {
         fetches++;
+        if (err instanceof TpdbHttpError && err.status === 429 && (upserts.length > 0 || fetches > 1)) {
+          return jsonResponse(200, { upserts, deletes: [], nextCursor: encodeCursor(state), complete: false });
+        }
         if (!(err instanceof TpdbHttpError) || err.upstreamStatus !== 422) throw err;
         if (dated) {
           state.plain.push(kind);
