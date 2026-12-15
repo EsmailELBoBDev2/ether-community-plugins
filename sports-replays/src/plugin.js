@@ -8,7 +8,7 @@
 (function () {
   "use strict";
 
-  var VERSION = "0.1.4";
+  var VERSION = "0.2.0";
   var PLUGIN_ID = "community.sports-replays";
   var KIND = "sports";
   var API = "https://sportarr.net/api/v2/json";
@@ -931,6 +931,185 @@
     return json(200, { matches: matches });
   }
 
+  // ---------- search and item details ----------
+  // Ether asks /search live when a viewer searches the library (browse.liveSearch) and stores
+  // what comes back, parents first, so a league that is not in the settings can still be found.
+  // A query that names one league or event is looked up exactly:
+  //   https://www.thesportsdb.com/event/<id>[-name], /event.php?e=<id>  -> that event
+  //   https://www.thesportsdb.com/league/<id>[-name], /league.php?l=<id> -> that league
+  //   ts-<id>, ev-<id>, or a bare number of 5 or more digits             -> that event
+  //   lg-<key>[.<show>] (also sportarr's lg-000079)                       -> that league
+  //   se-<key>.<show|_>.<season>                                          -> that season
+  // Anything else is searched as text: matching events, and a league whose name matches.
+  function parseLookup(raw) {
+    var q = String(raw || "").trim(), m;
+    if (!q || q.length > 300 || /\s/.test(q)) return null;
+    m = /^(?:https?:\/\/)?(?:www\.)?thesportsdb\.com\/(event|league)\/(\d+)(?:[-\/?#].*)?$/i.exec(q);
+    if (m) return m[1].toLowerCase() === "event" ? { type: "event", ref: m[2] } : { type: "league", key: m[2], show: "" };
+    m = /^(?:https?:\/\/)?(?:www\.)?thesportsdb\.com\/(event|league)\.php\?(?:[^#]*&)?(e|l|id)=(\d+)(?:[&#].*)?$/i.exec(q);
+    if (m) return m[1].toLowerCase() === "event" ? { type: "event", ref: m[3] } : { type: "league", key: m[3], show: "" };
+    m = /^ts-(\d+)$/i.exec(q);
+    if (m) return { type: "event", ref: m[1] };
+    m = /^ev-(\d+)$/i.exec(q);
+    if (m) return { type: "event", ref: "ev-" + m[1] };
+    if (/^\d{5,9}$/.test(q)) return { type: "event", ref: q };
+    var se = parseSeason(q);
+    if (se) return { type: "season", key: se.key, show: se.show, season: se.season };
+    var r = parseRoot(q);
+    if (r) return { type: "league", key: /^0\d+$/.test(r.key) ? "h" + r.key : r.key, show: r.show };
+    return null;
+  }
+  // The league of a catalogue event row: TheSportsDB ids are numbers, sportarr's are "lg-000079".
+  function leagueOfRow(row) {
+    var id = String(row && row.idLeague || "");
+    if (/^\d+$/.test(id)) return lookupLeague(id);
+    if (/^lg-\d+$/i.test(id) && !useTsdb()) return lookupLeague("h" + id.slice(3));
+    return null;
+  }
+  function lookupEventRow(ref) {
+    if (useTsdb()) {
+      if (!/^\d+$/.test(ref)) return null; // sportarr event ids mean nothing to TheSportsDB
+      var rows = tsdbGet("lookupevent.php", "id=" + encodeURIComponent(ref));
+      if (rows.length && rows[0] && rows[0].idEvent) { rows[0].idEvent = "ts-" + rows[0].idEvent; return rows[0]; }
+      return null;
+    }
+    var hub = apiGet("/lookup/event/" + encodeURIComponent(ref));
+    return hub.length ? hub[0] : null;
+  }
+  function searchEventRows(query) {
+    var key = "evs:" + norm(query);
+    var c = cacheGet(key);
+    if (c) return c;
+    var rows;
+    if (useTsdb()) {
+      rows = tsdbGet("searchevents.php", "e=" + encodeURIComponent(query));
+      for (var t = 0; t < rows.length; t++) if (rows[t] && rows[t].idEvent) rows[t].idEvent = "ts-" + rows[t].idEvent;
+    } else {
+      rows = apiGet("/search/event/" + encodeURIComponent(query));
+    }
+    var now = Math.floor(nowMs() / 1000), out = [];
+    for (var i = 0; i < rows.length; i++) {
+      var ev = slimEvent(rows[i]);
+      if (!ev.id || !ev.t || !ev.ts || ev.ts > now) continue;
+      out.push({ idEvent: ev.id, idLeague: String(rows[i].idLeague || ""), strSeason: String(rows[i].strSeason || ""), ts: ev.ts });
+    }
+    out.sort(function (a, b) { return b.ts - a.ts; });
+    out = out.slice(0, 8);
+    cachePut(key, out, 36e5);
+    return out;
+  }
+  // One finished event with its league root and season, the way the sync lists them.
+  function eventWithParents(league, season, eventId, settings) {
+    if (!league || !season || !eventId) return [];
+    var shows = leagueShows(league, settings), all = seasonEvents(league, season), ev = null;
+    for (var i = 0; i < all.length; i++) if (all[i].id === eventId) { ev = all[i]; break; }
+    if (!ev) return []; // upcoming, or not in the season's list
+    var show = "";
+    if (shows) { var s = showOf(ev.t); show = s && shows.indexOf(s) >= 0 ? s : "events"; }
+    var evs = eventsForRoot(league, season, show, shows), index = 0;
+    for (var j = 0; j < evs.length; j++) if (evs[j].id === eventId) index = j + 1;
+    var seasons = rootSeasons(league, show, shows, settings), own = null;
+    for (var k = 0; k < seasons.length; k++) if (seasons[k].hints.season === season) own = seasons[k];
+    return [
+      rootItem(league, show, seasons.length + (own ? 0 : 1)),
+      own || seasonItem(league, show, season, evs.length),
+      eventItem(league, show, season, ev, index)
+    ];
+  }
+  // A league's roots and listed seasons, then the newest season's events, newest first.
+  function leagueWithChildren(league, onlyShow, settings, limit) {
+    var shows = leagueShows(league, settings), names = shows ? shows.concat(["events"]) : [""];
+    var roots = [], seasons = [], events = [];
+    for (var j = 0; j < names.length; j++) {
+      if (onlyShow && names[j] !== onlyShow) continue;
+      var ss = rootSeasons(league, names[j], shows, settings);
+      if (!ss.length) continue;
+      roots.push(rootItem(league, names[j], ss.length));
+      seasons = seasons.concat(ss);
+      var newest = ss[0].hints.season, evs = eventsForRoot(league, newest, names[j], shows);
+      for (var e = evs.length - 1; e >= 0 && events.length < limit; e--) events.push(eventItem(league, names[j], newest, evs[e], e + 1));
+    }
+    return roots.concat(seasons, events);
+  }
+  function seasonWithChildren(league, show, season, settings) {
+    var shows = leagueShows(league, settings), evs = eventsForRoot(league, season, show, shows);
+    if (!evs.length) return [];
+    var ss = rootSeasons(league, show, shows, settings), own = null;
+    for (var k = 0; k < ss.length; k++) if (ss[k].hints.season === season) own = ss[k];
+    var out = [rootItem(league, show, ss.length + (own ? 0 : 1)), own || seasonItem(league, show, season, evs.length)];
+    for (var e = evs.length - 1; e >= 0; e--) out.push(eventItem(league, show, season, evs[e], e + 1));
+    return out;
+  }
+  function lookupItems(lk, settings, limit) {
+    if (lk.type === "event") {
+      var row = lookupEventRow(lk.ref);
+      return row ? eventWithParents(leagueOfRow(row), String(row.strSeason || ""), String(row.idEvent || ""), settings) : [];
+    }
+    var league = lookupLeague(lk.key);
+    if (!league) return [];
+    if (lk.type === "season") return seasonWithChildren(league, lk.show, lk.season, settings);
+    return leagueWithChildren(league, lk.show, settings, limit);
+  }
+  function textItems(query, settings, limit) {
+    var out = [];
+    var add = function (items) { for (var i = 0; i < items.length; i++) out.push(items[i]); };
+    // Leagues first: a league search is cached for a week (misses for a day).
+    var league = useTsdb() ? (KNOWN_IDS[norm(query)] ? lookupLeague(KNOWN_IDS[norm(query)]) : null) : searchLeague(query);
+    if (league) add(leagueWithChildren(league, "", settings, Math.min(limit, 20)));
+    var rows = searchEventRows(query);
+    for (var r = 0; r < rows.length; r++) {
+      // Out of request budget part-way: keep what is ready.
+      try { add(eventWithParents(leagueOfRow(rows[r]), rows[r].strSeason, rows[r].idEvent, settings)); }
+      catch (e) { if (e && e.name === "RateLimited" && out.length) break; throw e; }
+    }
+    return out;
+  }
+  function uniqueCapped(items, limit) {
+    var seen = {}, out = [];
+    for (var i = 0; i < items.length && out.length < limit; i++) {
+      if (!items[i] || seen[items[i].id]) continue;
+      seen[items[i].id] = 1;
+      out.push(items[i]);
+    }
+    return out;
+  }
+  function search(body, settings) {
+    var query = String(body.query || "").trim();
+    if (query.length < 3) return json(200, { items: [] });
+    var limit = Math.max(3, Math.min(parseInt(body.limit, 10) || 50, 200));
+    var lk = parseLookup(query), items = [];
+    if (lk) {
+      items = lookupItems(lk, settings, limit);
+      if (items.length) {
+        var key = items[0].hints && items[0].hints.key;
+        if (key) markOpen(String(key));
+        return json(200, { items: uniqueCapped(items, limit) });
+      }
+      // A link that names nothing may still carry the name: /event/1967781-ufc-300-pereira-vs-hill.
+      var words = /thesportsdb\.com\/(?:event|league)\/\d+-([^\/?#]+)/i.exec(query);
+      query = words ? words[1].replace(/[-_]+/g, " ").trim() : "";
+      if (query.length < 3) return json(200, { items: [] });
+    }
+    return json(200, { items: uniqueCapped(textItems(query, settings, limit), limit) });
+  }
+  // GET details for one stored item (the conformance check asks for the first root).
+  function itemDetail(rawId, settings) {
+    var id = "";
+    try { id = decodeURIComponent(String(rawId || "")); } catch (e) { id = ""; }
+    var want = null, lk = null, se = parseSeason(id), r = parseRoot(id);
+    if (se) lk = { type: "season", key: se.key, show: se.show, season: se.season };
+    else if (r) lk = { type: "league", key: r.key, show: r.show };
+    else if (/^(ts|ev)-\d+$/i.test(id)) lk = { type: "event", ref: /^ts-/i.test(id) ? id.slice(3) : id };
+    if (lk) {
+      var items = lookupItems(lk, settings, 1);
+      for (var i = 0; i < items.length; i++) if (items[i].id === id) want = items[i];
+      // A league root asked for without its show suffix is the first root.
+      if (!want && lk.type === "league" && items.length && items[0].level === "league" && !r.show) want = items[0];
+    }
+    if (!want) return err(404, "not_found", "No such item: " + clip(id, 80));
+    return json(200, want);
+  }
+
   // ---------- connection test ----------
   // Tests the source that is selected, with its key. One request, outside the sync's own pacing,
   // so pressing Test during a sync reports on the connection and not on the pacing.
@@ -968,6 +1147,8 @@
       if (path === base + "/expand") return expand(body, settings);
       if (path === base + "/resolve") return resolve(body, settings);
       if (path === base + "/match") return match(body, settings);
+      if (path === base + "/search") return search(body, settings);
+      if (path.indexOf(base + "/items/") === 0) return itemDetail(path.slice((base + "/items/").length), settings);
       return err(404, "not_found", "Unknown route: " + path);
     } catch (e) {
       if (e && e.name === "RateLimited") {

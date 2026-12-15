@@ -4,7 +4,7 @@ Content plugins for [Ether](https://github.com/braedonsaunders/ether). Each fold
 
 | Folder | Plugin id | Version | What it adds |
 | --- | --- | --- | --- |
-| `sports-replays/` | `community.sports-replays` | 0.1.4 | A Sports Replays library: replays of finished events, as leagues, seasons and events. Schedules come from the sportarr.net public metadata service, or from TheSportsDB with the owner's API key. For live games use Ether's built-in Sports plugin. |
+| `sports-replays/` | `community.sports-replays` | 0.2.0 | A Sports Replays library: replays of finished events, as leagues, seasons and events. Schedules come from the sportarr.net public metadata service, or from TheSportsDB with the owner's API key. For live games use Ether's built-in Sports plugin. |
 | `seasonal-themes/` | `community.october.halloween` | 2.0.0 | Holiday and birthday decorations on the console, the viewer portal and Jellyfin Web, a daily greeting, and a movie and a TV collection per occasion. Formerly October After Dark. Needs the seasons hook proposed upstream. |
 | `theporndb/` | `community.theporndb.adult` | 1.17.0 | An Adult library from ThePornDB (scenes, movies, JAV), optional hentai from AniList, and a Live Cams tab. Needs the owner's own ThePornDB token. |
 | `books/` | `ether.books` | 1.1.3 | Books, Audiobooks and Comics & Manga libraries. Not in the marketplace, see below. |
@@ -35,6 +35,7 @@ The Books changes (1.0.6 – 1.0.11) were made in `books/dist/plugin.js`, the bu
 
 ### `community.sports-replays`
 
+- 0.2.0: live search. A TheSportsDB event or league link, `ts-<id>`, `ev-<id>`, a bare event number, `lg-…` or `se-…` finds that exact event, league or season with its parents, so Ether keeps it in the library even when the league is not in the settings; other words search events and league names. New `items/{id}` detail route.
 - 0.1.4: renamed from `community.sports` / "Sports". The TheSportsDB key is a secret. A missing or refused key stops the sync at once (400 / 401) instead of retrying. The connection test checks the selected source. The first sync pages the top level by league so it stays inside the request budget. A `/changes` feed refreshes only leagues in use, so an unused library makes no requests. Fighting and wrestling leagues share the Combat shelf. Derbies (Manchester United v Manchester City) are told apart. Month-name dates are read. A year-only release with the teams the other way round is no longer matched. Permissions: `sources` is now `search`. The `probe` action is gone. Tests in `tests/sports-replays/`.
 
 - 0.1.3: TheSportsDB can be chosen as the catalogue source, with an API-key setting. sportarr.net stays the default and is used when no key is set. Each source has its own cache and request pacing. A refused key stops the sync with a clear message. New network permission: `www.thesportsdb.com`.
@@ -69,5 +70,5 @@ A third library, `comics`, in the same plugin. The code is one hand-written modu
 ```sh
 deno test -A tests/sports-replays/
 ether plugin check ./sports-replays
-ether plugin pack -o community.sports-replays-0.1.4.etherpkg ./sports-replays
+ether plugin pack -o community.sports-replays-0.2.0.etherpkg ./sports-replays
 ```
