@@ -1729,6 +1729,14 @@ function handleChanges(body: Record<string, any>, settings: PluginSettings) {
       );
     } catch (err) {
       fetches++;
+      // Rate limited part-way: hand back what this call already read and
+      // where it got to, so the next call continues instead of starting the
+      // pass again from page 1 (which re-spent the limit and never got past
+      // the first pages). With nothing read yet, the 429 stands and Ether
+      // backs off as before.
+      if (err instanceof TpdbHttpError && err.status === 429 && (upserts.length > 0 || fetches > 1)) {
+        return jsonResponse(200, { upserts, deletes: [], nextCursor: encodeCursor(state), complete: false });
+      }
       if (!(err instanceof TpdbHttpError) || err.upstreamStatus !== 422) throw err;
       if (dated) {
         state.plain.push(kind);

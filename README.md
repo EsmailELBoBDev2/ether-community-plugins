@@ -6,7 +6,7 @@ Content plugins for [Ether](https://github.com/braedonsaunders/ether). Each fold
 | --- | --- | --- | --- |
 | `sports-replays/` | `community.sports-replays` | 0.3.0 | A Sports Replays library: replays of finished events, as leagues, seasons and events. Schedules come from the sportarr.net public metadata service, or from TheSportsDB with the owner's API key. For live games use Ether's built-in Sports plugin. |
 | `seasonal-themes/` | `community.october.halloween` | 2.0.0 | Holiday and birthday decorations on the console, the viewer portal and Jellyfin Web, a daily greeting, and a movie and a TV collection per occasion. Formerly October After Dark. Needs the seasons hook proposed upstream. |
-| `theporndb/` | `community.theporndb.adult` | 1.18.0 | An Adult library from ThePornDB (scenes, movies, JAV), optional hentai from AniList, and a Live Cams tab. Needs the owner's own ThePornDB token. |
+| `theporndb/` | `community.theporndb.adult` | 1.18.1 | An Adult library from ThePornDB (scenes, movies, JAV), optional hentai from AniList, and a Live Cams tab. Needs the owner's own ThePornDB token. |
 | `books/` | `ether.books` | 1.1.3 | Books, Audiobooks and Comics & Manga libraries. Not in the marketplace, see below. |
 | `music/` | `ether.music` | 0.1.16 | A Music library. Not in the marketplace, see below. |
 
@@ -30,6 +30,7 @@ The Books changes (1.0.6 – 1.0.11) were made in `books/dist/plugin.js`, the bu
 
 ### `community.theporndb.adult`
 
+- 1.18.1: when ThePornDB rate-limits a sync part-way, the sync keeps what it already read and continues from that page next time. Before, it started the pass again from page 1, spent the limit again and never finished, which also left no requests for search.
 - 1.18.0: live search finds performers, studios and directors. A `theporndb.net/performers/…` link (numeric id, UUID or slug), `performer_<id>` or a bare number of 5 to 9 digits (read as a performer id; a number that is no performer is searched as text) lists that performer's newest scenes, movies and JAV. `/performer-sites/…` links lead to the performer too. A `/sites/…` or `/networks/…` link or `site_<id>` lists the studio's newest titles, and a `/directors/…` link or `director_<id>` the director's. A plain name that is exactly a performer or studio adds their newest titles ahead of the text matches. A 16 character scene hash, a JAV code such as `ABP-123`, a release name such as `Site.2023-01-01.Name.XXX`, a studio's own scene link and a `myanimelist.net/anime/<id>` link are found too.
 - 1.17.1: ThePornDB now refuses more than 25 results per page (HTTP 422), so the newest-releases sync was skipping scenes, movies and JAV. Pages are now 25 long, and the page limits are four times higher so a sync still reaches as far back.
 - 1.17.0: live search is on. A pasted `theporndb.net/scenes/…`, `/movies/…` or `/jav/…` link (slug or UUID), a bare UUID, an item id (`scene_<id>`, `movie_<id>`, `jav_<id>`, `hentai_<id>[-<episode>]`) or an `anilist.co/anime/<id>` link finds that exact title, which Ether then keeps in the library. An unknown slug is searched by its words; other text runs the normal search.
