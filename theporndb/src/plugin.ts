@@ -96,6 +96,12 @@ interface SourceCandidate {
 const TPDB_BASE = "https://api.theporndb.net";
 const KV_RATELIMIT_UNTIL = "tpdb:ratelimit:until";
 const KV_RATELIMIT_LAST = "tpdb:ratelimit:last";
+const KV_BACKGROUND_WINDOW = "tpdb:background:window";
+// Background work (the sync and catalogue fills) may spend this many
+// ThePornDB requests a minute. ThePornDB allows about 20, so the rest stay
+// free for search, item details and playback matching; before, a catching-up
+// sync spent them all and every search hit the cooldown.
+const BACKGROUND_PER_MINUTE = 14;
 const KV_LAST_BROWSE_ITEM = "tpdb:browse:last";
 const KV_HENTAI_SEEDED = "hentai:seeded";
 const DEFAULT_COOLDOWN_MS = 60_000;
@@ -344,6 +350,37 @@ function getApiKey(fallbackField?: unknown): string {
   return "";
 }
 
+let background = false;
+
+function runInBackground<T>(fn: () => T): T {
+  const was = background;
+  background = true;
+  try {
+    return fn();
+  } finally {
+    background = was;
+  }
+}
+
+// spendBackgroundRequest counts a background request in the current minute,
+// or refuses it once the minute's share is spent.
+function spendBackgroundRequest(): void {
+  const now = Date.now();
+  let win = { start: now, n: 0 };
+  try {
+    const raw = JSON.parse(kvGet(KV_BACKGROUND_WINDOW) || "null");
+    if (raw && now - Number(raw.start) < 60_000) win = { start: Number(raw.start), n: Number(raw.n) || 0 };
+  } catch {
+    // a malformed window starts a new one
+  }
+  if (win.n >= BACKGROUND_PER_MINUTE) {
+    const sec = Math.max(1, Math.ceil((win.start + 60_000 - now) / 1000));
+    throw new TpdbHttpError(429, "Sync is pacing itself to leave ThePornDB requests for search.", sec);
+  }
+  win.n++;
+  kvPut(KV_BACKGROUND_WINDOW, JSON.stringify(win));
+}
+
 function cooldownRemainingMs(): number {
   const untilRaw = Number(kvGet(KV_RATELIMIT_UNTIL));
   if (!Number.isFinite(untilRaw) || untilRaw <= 0) return 0;
@@ -418,6 +455,7 @@ function tpdbGet(pathWithQuery: string, apiKey: string): any {
     const sec = Math.max(1, Math.ceil(coolingMs / 1000));
     throw new TpdbHttpError(429, "ThePornDB rate limit is cooling down. Retry shortly.", sec);
   }
+  if (background) spendBackgroundRequest();
   kvPut(KV_RATELIMIT_LAST, String(Date.now()));
   // A brief network blip should not fail a long sync: retry twice.
   let resp: any;
@@ -2842,16 +2880,16 @@ export function handle(req: PluginRequest) {
     }
 
     if (req.path === "/ether/v1/kinds/adult/browse") {
-      return handleBrowse(body, settings);
+      return runInBackground(() => handleBrowse(body, settings));
     }
     if (req.path === "/ether/v1/kinds/adult/search") {
       return handleSearch(body, settings);
     }
     if (req.path === "/ether/v1/kinds/adult/expand") {
-      return handleExpand(body, settings);
+      return runInBackground(() => handleExpand(body, settings));
     }
     if (req.path === "/ether/v1/kinds/adult/changes") {
-      return handleChanges(body, settings);
+      return runInBackground(() => handleChanges(body, settings));
     }
     if (req.path.startsWith("/ether/v1/kinds/adult/items/")) {
       const rawId = req.path.slice("/ether/v1/kinds/adult/items/".length);

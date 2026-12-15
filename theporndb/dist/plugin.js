@@ -865,6 +865,8 @@ var __plugin = (() => {
   var TPDB_BASE = "https://api.theporndb.net";
   var KV_RATELIMIT_UNTIL = "tpdb:ratelimit:until";
   var KV_RATELIMIT_LAST = "tpdb:ratelimit:last";
+  var KV_BACKGROUND_WINDOW = "tpdb:background:window";
+  var BACKGROUND_PER_MINUTE = 14;
   var KV_LAST_BROWSE_ITEM = "tpdb:browse:last";
   var KV_HENTAI_SEEDED = "hentai:seeded";
   var DEFAULT_COOLDOWN_MS = 6e4;
@@ -1088,6 +1090,31 @@ var __plugin = (() => {
     }
     return "";
   }
+  var background = false;
+  function runInBackground(fn) {
+    const was = background;
+    background = true;
+    try {
+      return fn();
+    } finally {
+      background = was;
+    }
+  }
+  function spendBackgroundRequest() {
+    const now = Date.now();
+    let win = { start: now, n: 0 };
+    try {
+      const raw = JSON.parse(kvGet2(KV_BACKGROUND_WINDOW) || "null");
+      if (raw && now - Number(raw.start) < 6e4) win = { start: Number(raw.start), n: Number(raw.n) || 0 };
+    } catch {
+    }
+    if (win.n >= BACKGROUND_PER_MINUTE) {
+      const sec = Math.max(1, Math.ceil((win.start + 6e4 - now) / 1e3));
+      throw new TpdbHttpError(429, "Sync is pacing itself to leave ThePornDB requests for search.", sec);
+    }
+    win.n++;
+    kvPut2(KV_BACKGROUND_WINDOW, JSON.stringify(win));
+  }
   function cooldownRemainingMs() {
     const untilRaw = Number(kvGet2(KV_RATELIMIT_UNTIL));
     if (!Number.isFinite(untilRaw) || untilRaw <= 0) return 0;
@@ -1155,6 +1182,7 @@ var __plugin = (() => {
       const sec = Math.max(1, Math.ceil(coolingMs / 1e3));
       throw new TpdbHttpError(429, "ThePornDB rate limit is cooling down. Retry shortly.", sec);
     }
+    if (background) spendBackgroundRequest();
     kvPut2(KV_RATELIMIT_LAST, String(Date.now()));
     let resp;
     for (let attempt = 0; ; attempt++) {
@@ -3248,16 +3276,16 @@ var __plugin = (() => {
         return handleStatusView(settings);
       }
       if (req.path === "/ether/v1/kinds/adult/browse") {
-        return handleBrowse(body, settings);
+        return runInBackground(() => handleBrowse(body, settings));
       }
       if (req.path === "/ether/v1/kinds/adult/search") {
         return handleSearch(body, settings);
       }
       if (req.path === "/ether/v1/kinds/adult/expand") {
-        return handleExpand(body, settings);
+        return runInBackground(() => handleExpand(body, settings));
       }
       if (req.path === "/ether/v1/kinds/adult/changes") {
-        return handleChanges(body, settings);
+        return runInBackground(() => handleChanges(body, settings));
       }
       if (req.path.startsWith("/ether/v1/kinds/adult/items/")) {
         const rawId = req.path.slice("/ether/v1/kinds/adult/items/".length);

@@ -97,3 +97,18 @@ test("a rate limit on the first request still answers 429", () => {
   const res = globalThis.handle({ method: "POST", path: "/ether/v1/kinds/adult/changes", body: JSON.stringify({ cursor: "2026-11-20", limit: 500 }) });
   assert.equal(res.status, 429);
 });
+
+test("the sync spends at most 14 requests a minute and leaves the rest for search", () => {
+  const h = host(() => false);
+  const out = h.changes("2026-10-01");
+  assert.equal(out.status, 200);
+  assert.equal(out.complete, false);
+  assert.equal(h.urls.length, 14, h.urls.join("\n"));
+  // The next sync call in the same minute is refused before it reaches ThePornDB.
+  const again = globalThis.handle({ method: "POST", path: "/ether/v1/kinds/adult/changes", body: JSON.stringify({ cursor: out.nextCursor, limit: 500 }) });
+  assert.equal(again.status, 429);
+  assert.equal(h.urls.length, 14);
+  // Search still gets through.
+  globalThis.handle({ method: "POST", path: "/ether/v1/kinds/adult/search", body: JSON.stringify({ query: "some scene title", limit: 25 }) });
+  assert.ok(h.urls.length > 14, "search made no request");
+});
