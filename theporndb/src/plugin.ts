@@ -99,7 +99,8 @@ const KV_LAST_BROWSE_ITEM = "tpdb:browse:last";
 const KV_HENTAI_SEEDED = "hentai:seeded";
 const DEFAULT_COOLDOWN_MS = 60_000;
 const MAX_COOLDOWN_MS = 3_600_000;
-const BROWSE_PER_PAGE = 100; // TPDB REST maximum
+// ThePornDB answers HTTP 422 above 25 per page (since December 2026; it was 100).
+const BROWSE_PER_PAGE = 25;
 const CHANGES_DETAIL_BUDGET = 15;
 
 const COLLECTIONS: Record<ContentKind, string> = {
@@ -1187,7 +1188,7 @@ function handleSearch(body: Record<string, any>, settings: PluginSettings) {
   const cur = decodeCursor(body.cursor, { page: 1, off: 0 });
   const page = Math.max(1, Math.trunc(Number(cur.page) || 1));
   let off = Math.max(0, Math.trunc(Number(cur.off) || 0));
-  const perKind = Math.min(50, Math.max(10, limit));
+  const perKind = Math.min(BROWSE_PER_PAGE, Math.max(10, limit));
 
   const merged: Record<string, any>[] = [];
   const seen = new Set<string>();
@@ -1356,7 +1357,7 @@ function handleChanges(body: Record<string, any>, settings: PluginSettings) {
       if (item) upserts.push(item);
     }
     const lastPage = extractLastPage(doc);
-    const done = rows.length < BROWSE_PER_PAGE || (lastPage > 0 && state.page >= lastPage) || state.page >= 99 ||
+    const done = rows.length < BROWSE_PER_PAGE || (lastPage > 0 && state.page >= lastPage) || state.page >= 396 ||
       (!dated && pageOldest !== "" && pageOldest < from);
     if (done) {
       state.k++;
@@ -2365,7 +2366,7 @@ function handleExpand(body: Record<string, any>, settings: PluginSettings) {
       if (item) out.push(item);
     }
     const lastPage = extractLastPage(doc);
-    if (rows.length < BROWSE_PER_PAGE || (lastPage > 0 && page >= lastPage) || page >= 20) {
+    if (rows.length < BROWSE_PER_PAGE || (lastPage > 0 && page >= lastPage) || page >= 80) {
       k++;
       page = 1;
     } else {

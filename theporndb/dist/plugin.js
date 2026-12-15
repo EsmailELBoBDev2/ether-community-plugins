@@ -864,7 +864,7 @@ var __plugin = (() => {
   var KV_HENTAI_SEEDED = "hentai:seeded";
   var DEFAULT_COOLDOWN_MS = 6e4;
   var MAX_COOLDOWN_MS = 36e5;
-  var BROWSE_PER_PAGE = 100;
+  var BROWSE_PER_PAGE = 25;
   var COLLECTIONS = {
     scene: "scenes",
     movie: "movies",
@@ -1877,7 +1877,7 @@ var __plugin = (() => {
     const cur = decodeCursor(body.cursor, { page: 1, off: 0 });
     const page = Math.max(1, Math.trunc(Number(cur.page) || 1));
     let off = Math.max(0, Math.trunc(Number(cur.off) || 0));
-    const perKind = Math.min(50, Math.max(10, limit));
+    const perKind = Math.min(BROWSE_PER_PAGE, Math.max(10, limit));
     const merged = [];
     const seen = /* @__PURE__ */ new Set();
     let anyHasMore = false;
@@ -2029,7 +2029,7 @@ var __plugin = (() => {
         if (item) upserts.push(item);
       }
       const lastPage = extractLastPage(doc);
-      const done = rows.length < BROWSE_PER_PAGE || lastPage > 0 && state.page >= lastPage || state.page >= 99 || !dated && pageOldest !== "" && pageOldest < from;
+      const done = rows.length < BROWSE_PER_PAGE || lastPage > 0 && state.page >= lastPage || state.page >= 396 || !dated && pageOldest !== "" && pageOldest < from;
       if (done) {
         state.k++;
         state.page = 1;
@@ -2873,7 +2873,7 @@ var __plugin = (() => {
         if (item) out.push(item);
       }
       const lastPage = extractLastPage(doc);
-      if (rows.length < BROWSE_PER_PAGE || lastPage > 0 && page >= lastPage || page >= 20) {
+      if (rows.length < BROWSE_PER_PAGE || lastPage > 0 && page >= lastPage || page >= 80) {
         k++;
         page = 1;
       } else {
