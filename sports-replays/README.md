@@ -15,6 +15,16 @@ For live games, scores and channels use Ether's built-in Sports plugin (`org.eth
 
 Event ids differ between the two sources, so switching source lists the events again.
 
+## Search
+
+Searching the library also asks the catalogue live (`browse.liveSearch`), and Ether keeps what it finds, so a league that is not in the settings can still be found.
+
+- A TheSportsDB event link (`thesportsdb.com/event/<id>[-name]`, `event.php?e=<id>`), `ts-<id>`, `ev-<id>` (sportarr) or a bare event number of 5 or more digits returns that event with its league and season. Upcoming events are not listed.
+- A TheSportsDB league link (`thesportsdb.com/league/<id>[-name]`, `league.php?l=<id>`) or `lg-<key>[.<show>]` returns the league, its listed seasons and the newest season's events; `se-<key>.<show>.<season>` returns that season.
+- Other words search events (one request, cached for an hour) and league names (cached for a week). A link that names nothing is searched by the name in it.
+
+Searches share the catalogue's request pacing with the sync.
+
 ## Cost while idle
 
 - The first sync pages the top level by league, about four catalogue requests per league, paced at 15 a minute (25 for TheSportsDB). A page returns what is ready and a cursor when the budget runs out.
