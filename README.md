@@ -6,7 +6,7 @@ Content plugins for [Ether](https://github.com/braedonsaunders/ether). Each fold
 | --- | --- | --- | --- |
 | `sports-replays/` | `community.sports-replays` | 0.3.0 | A Sports Replays library: replays of finished events, as leagues, seasons and events. Schedules come from the sportarr.net public metadata service, or from TheSportsDB with the owner's API key. For live games use Ether's built-in Sports plugin. |
 | `seasonal-themes/` | `community.october.halloween` | 2.0.0 | Holiday and birthday decorations on the console, the viewer portal and Jellyfin Web, a daily greeting, and a movie and a TV collection per occasion. Formerly October After Dark. Needs the seasons hook proposed upstream. |
-| `theporndb/` | `community.theporndb.adult` | 1.18.3 | An Adult library from ThePornDB (scenes, movies, JAV), optional hentai from AniList, and a Live Cams tab. Needs the owner's own ThePornDB token. |
+| `theporndb/` | `community.theporndb.adult` | 1.18.4 | An Adult library from ThePornDB (scenes, movies, JAV), optional hentai from AniList, and a Live Cams tab. Needs the owner's own ThePornDB token. |
 | `books/` | `ether.books` | 1.1.3 | Books, Audiobooks and Comics & Manga libraries. Not in the marketplace, see below. |
 | `music/` | `ether.music` | 0.1.16 | A Music library. Not in the marketplace, see below. |
 
@@ -30,6 +30,7 @@ The Books changes (1.0.6 – 1.0.11) were made in `books/dist/plugin.js`, the bu
 
 ### `community.theporndb.adult`
 
+- 1.18.4: a JAV title whose ThePornDB row has no product code still searches by it, taken from its external id or the start of its title (ACHJ-106 searched nothing before).
 - 1.18.3: opening a performer, studio or tag page is no longer held to the sync's share, so her titles load while a sync runs.
 - 1.18.2: the sync and catalogue fills use at most 14 ThePornDB requests a minute, so search, item details and playback matching still get through while a sync catches up. Before, the sync used the whole allowance and searches hit the cooldown.
 - 1.18.1: when ThePornDB rate-limits a sync part-way, the sync keeps what it already read and continues from that page next time. Before, it started the pass again from page 1, spent the limit again and never finished, which also left no requests for search.
