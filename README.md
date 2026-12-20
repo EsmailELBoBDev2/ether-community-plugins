@@ -30,8 +30,8 @@ The Books changes (1.0.6 – 1.0.11) were made in `books/dist/plugin.js`, the bu
 
 ### `community.theporndb.adult`
 
-- 1.18.3: opening a performer, studio or tag page is no longer held to the sync's share, so her titles load while a sync runs.
 - 1.18.4: a JAV title whose ThePornDB row has no product code still searches by it, taken from its external id or the start of its title (ACHJ-106 searched nothing before).
+- 1.18.3: opening a performer, studio or tag page is no longer held to the sync's share, so her titles load while a sync runs.
 - 1.18.2: the sync and catalogue fills use at most 14 ThePornDB requests a minute, so search, item details and playback matching still get through while a sync catches up. Before, the sync used the whole allowance and searches hit the cooldown.
 - 1.18.1: when ThePornDB rate-limits a sync part-way, the sync keeps what it already read and continues from that page next time. Before, it started the pass again from page 1, spent the limit again and never finished, which also left no requests for search.
 - 1.18.0: live search finds performers, studios and directors. A `theporndb.net/performers/…` link (numeric id, UUID or slug), `performer_<id>` or a bare number of 5 to 9 digits (read as a performer id; a number that is no performer is searched as text) lists that performer's newest scenes, movies and JAV. `/performer-sites/…` links lead to the performer too. A `/sites/…` or `/networks/…` link or `site_<id>` lists the studio's newest titles, and a `/directors/…` link or `director_<id>` the director's. A plain name that is exactly a performer or studio adds their newest titles ahead of the text matches. A 16 character scene hash, a JAV code such as `ABP-123`, a release name such as `Site.2023-01-01.Name.XXX`, a studio's own scene link and a `myanimelist.net/anime/<id>` link are found too.
