@@ -23,9 +23,11 @@ var __plugin = (() => {
   var plugin_exports = {};
   __export(plugin_exports, {
     handle: () => handle,
+    javCode: () => javCode,
     matchTpdbRelease: () => matchTpdbRelease,
     normalizeProviderCode: () => normalizeProviderCode,
     parseSearchLookup: () => parseSearchLookup,
+    targetFromItem: () => targetFromItem,
     tpdbQueries: () => tpdbQueries
   });
 
@@ -1363,8 +1365,8 @@ var __plugin = (() => {
     }
     const { released, year, date } = parseReleaseDate(rec.date);
     const summary = clip2(scalarString(rec.description), 2e4);
-    const sku = clip2(scalarString(rec.sku), 256);
     const externalId = clip2(scalarString(rec.external_id), 256);
+    const sku = clip2(scalarString(rec.sku), 256) || (kind === "jav" ? javCode(externalId, title) : "");
     const ratingNum = Number(rec.rating);
     const rating = Number.isFinite(ratingNum) && ratingNum > 0 && ratingNum <= 10 ? ratingNum : 0;
     const durationNum = Number(rec.duration);
@@ -2776,13 +2778,21 @@ var __plugin = (() => {
       tpdbId: scalarString(hints.tpdbId || parsedId?.uuid || ""),
       title: scalarString(item?.title),
       year: Number(item?.year) || (date ? Number(date.slice(0, 4)) : 0),
-      sku: scalarString(hints.sku || fields.sku || ""),
+      sku: scalarString(hints.sku || fields.sku || "") || (kind === "jav" ? javCode(scalarString(hints.externalId), scalarString(item?.title)) : ""),
       site: scalarString(hints.site || fields.site || studiosField[0] || ""),
       date,
       durationSec,
       aliases: Array.isArray(hints.aliases) ? hints.aliases.map(scalarString).filter(Boolean) : [],
       performers: Array.isArray(hints.performers) && hints.performers.length > 0 ? hints.performers.map(scalarString).filter(Boolean) : performersField
     };
+  }
+  var JAV_CODE_PREFIX_RE = /^([A-Za-z]{2,6})[-_ ]?(\d{2,5})(?![\dA-Za-z])/;
+  function javCode(externalId, title) {
+    for (const raw of [externalId, title]) {
+      const m = JAV_CODE_PREFIX_RE.exec(String(raw || "").trim());
+      if (m) return `${m[1].toUpperCase()}-${m[2]}`;
+    }
+    return "";
   }
   function candidateRef(c) {
     if (c.infoHash) return "infohash:" + String(c.infoHash).toLowerCase();

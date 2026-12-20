@@ -651,8 +651,8 @@ function normalizeRecord(kind: ContentKind, rec: Record<string, any>): Record<st
 
   const { released, year, date } = parseReleaseDate(rec.date);
   const summary = clip(scalarString(rec.description), 20000);
-  const sku = clip(scalarString(rec.sku), 256);
   const externalId = clip(scalarString(rec.external_id), 256);
+  const sku = clip(scalarString(rec.sku), 256) || (kind === "jav" ? javCode(externalId, title) : "");
 
   const ratingNum = Number(rec.rating);
   const rating = Number.isFinite(ratingNum) && ratingNum > 0 && ratingNum <= 10 ? ratingNum : 0;
@@ -2229,7 +2229,7 @@ export function matchTpdbRelease(target: TpdbTarget, releaseName: string): strin
   return "";
 }
 
-function targetFromItem(item: Record<string, any>): TpdbTarget {
+export function targetFromItem(item: Record<string, any>): TpdbTarget {
   const hints = item?.hints && typeof item.hints === "object" ? item.hints : {};
   const fields = item?.fields && typeof item.fields === "object" ? item.fields : {};
   const parsedId = parseItemId(String(item?.id || ""));
@@ -2271,7 +2271,8 @@ function targetFromItem(item: Record<string, any>): TpdbTarget {
     tpdbId: scalarString(hints.tpdbId || parsedId?.uuid || ""),
     title: scalarString(item?.title),
     year: Number(item?.year) || (date ? Number(date.slice(0, 4)) : 0),
-    sku: scalarString(hints.sku || fields.sku || ""),
+    sku: scalarString(hints.sku || fields.sku || "") ||
+      (kind === "jav" ? javCode(scalarString(hints.externalId), scalarString(item?.title)) : ""),
     site: scalarString(hints.site || fields.site || studiosField[0] || ""),
     date,
     durationSec,
@@ -2280,6 +2281,18 @@ function targetFromItem(item: Record<string, any>): TpdbTarget {
       ? hints.performers.map(scalarString).filter(Boolean)
       : performersField,
   };
+}
+
+// JAV releases are named by their product code ("ACHJ-106"). ThePornDB leaves
+// sku empty on some JAV rows and keeps the code in external_id and at the start
+// of the title instead, so take it from there.
+const JAV_CODE_PREFIX_RE = /^([A-Za-z]{2,6})[-_ ]?(\d{2,5})(?![\dA-Za-z])/;
+export function javCode(externalId: string, title: string): string {
+  for (const raw of [externalId, title]) {
+    const m = JAV_CODE_PREFIX_RE.exec(String(raw || "").trim());
+    if (m) return `${m[1].toUpperCase()}-${m[2]}`;
+  }
+  return "";
 }
 
 function candidateRef(c: SourceCandidate): string {

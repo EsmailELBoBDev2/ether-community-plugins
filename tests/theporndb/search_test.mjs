@@ -277,3 +277,22 @@ test("a plain name that is exactly a site adds the site's newest titles", () => 
   });
   assert.deepEqual(h.search("some site").items.map((x) => x.id), ["scene_s1"]);
 });
+
+test("a JAV row with no sku still searches by its product code", () => {
+  host();
+  const { javCode, targetFromItem, tpdbQueries } = globalThis.__plugin;
+  assert.equal(javCode("achj-106", ""), "ACHJ-106");
+  assert.equal(javCode("", "ACHJ-106: Ultra-Aggressive Slut"), "ACHJ-106");
+  assert.equal(javCode("not a code", "Some Title"), "");
+  const item = {
+    id: "jav_76c392a6-9e7e-45d8-a745-ae1bffeecffb",
+    title: "ACHJ-106: Ultra-Aggressive Slut X Completely Subjective",
+    hints: { kind: "jav", sku: "", externalId: "achj-106", site: "MADONNA", date: "2026-12-18", performers: ["Iyo Shinohara"] },
+    fields: { content_type: "jav" },
+  };
+  const target = targetFromItem(item);
+  assert.equal(target.sku, "ACHJ-106");
+  assert.equal(tpdbQueries(target)[0], "ACHJ-106");
+  // A scene is never given a code it does not carry.
+  assert.equal(targetFromItem({ ...item, hints: { ...item.hints, kind: "scene" }, fields: {} }).sku, "");
+});
