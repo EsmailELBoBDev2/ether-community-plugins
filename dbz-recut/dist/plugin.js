@@ -680,17 +680,17 @@ function statusView() {
         {
           kind: "grid",
           blocks: [
-            { kind: "stat-tile", iconKey: "film", accent: "primary", label: "Releases found", value: { $: "releases" } },
-            { kind: "stat-tile", iconKey: "list", accent: "primary", label: "Episodes playable", value: { $: "playable" } },
+            { kind: "stat-tile", iconKey: "film", accent: "primary", label: "$t:status_releases", value: { $: "releases" } },
+            { kind: "stat-tile", iconKey: "list", accent: "primary", label: "$t:status_playable", value: { $: "playable" } },
           ],
         },
         {
           kind: "panel",
-          title: "Indexer search",
+          title: "$t:status_search",
           blocks: [
             { kind: "text", content: { $: "searched" } },
             { kind: "text", content: { $: "packs" } },
-            { kind: "widget", widget: "ether.actionButton", props: { label: "Search again", action: "refresh" } },
+            { kind: "widget", widget: "ether.actionButton", props: { label: "$t:status_again", action: "refresh" } },
           ],
         },
       ],
