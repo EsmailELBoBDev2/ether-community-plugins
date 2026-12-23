@@ -500,7 +500,7 @@ function discoverReleases(req) {
   const candidates = [];
   let lastError = "";
   for (const [i, query] of QUERIES.entries()) {
-    for (const category of i === 0 ? ["anime", ""] : [""]) {
+    for (const category of i === 0 ? ["tv", ""] : [""]) {
       try {
         for (const c of searchIndexers(query, category)) {
           const id = nzbRefOf(c) || torrentOf(c);

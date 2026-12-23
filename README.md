@@ -7,7 +7,7 @@ Content plugins for [Ether](https://github.com/braedonsaunders/ether). Each fold
 | `sports-replays/` | `community.sports-replays` | 0.3.0 | A Sports Replays library: replays of finished events, as leagues, seasons and events. Schedules come from the sportarr.net public metadata service, or from TheSportsDB with the owner's API key. For live games use Ether's built-in Sports plugin. |
 | `seasonal-themes/` | `community.october.halloween` | 2.0.0 | Holiday and birthday decorations on the console, the viewer portal and Jellyfin Web, a daily greeting, and a movie and a TV collection per occasion. Formerly October After Dark. Needs the seasons hook proposed upstream. |
 | `theporndb/` | `community.theporndb.adult` | 1.18.4 | An Adult library from ThePornDB (scenes, movies, JAV), optional hentai from AniList, and a Live Cams tab. Needs the owner's own ThePornDB token. |
-| `dbz-recut/` | `community.dbzrecut` | 0.1.0 | Team Kienzan's Dragon Ball Z Recut (the manga-accurate fan edit) as a library of arcs and episodes, played through the owner's indexers. |
+| `dbz-recut/` | `community.dbzrecut` | 0.1.1 | Team Kienzan's Dragon Ball Z Recut (the manga-accurate fan edit) as a library of arcs and episodes, played through the owner's indexers. |
 | `books/` | `ether.books` | 1.1.3 | Books, Audiobooks and Comics & Manga libraries. Not in the marketplace, see below. |
 | `music/` | `ether.music` | 0.1.16 | A Music library. Not in the marketplace, see below. |
 
