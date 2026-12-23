@@ -144,3 +144,55 @@ jobs:
           path: |
             ${{ runner.temp }}/*.etherpkg
             ${{ runner.temp }}/community.october.halloween.yaml
+
+  dbz-recut:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest Ether the plugin says it supports (minEther in the catalogue entry), and the newest.
+        ether: [v0.4.1, main]
+    env:
+      ETHER_REF: ${{ matrix.ether }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Plugin tests
+        run: deno test -A tests/dbz-recut/
+      - name: The shipped bundle is the source
+        run: cmp dbz-recut/src/plugin.js dbz-recut/dist/plugin.js
+      - name: Fetch Ether
+        uses: actions/checkout@v4
+        with:
+          repository: braedonsaunders/ether
+          ref: ${{ env.ETHER_REF }}
+          path: .ether
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: .ether/go.mod
+          cache-dependency-path: .ether/go.sum
+      - name: Build the Ether CLI
+        working-directory: .ether
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          CGO_ENABLED=0 go build -o "$RUNNER_TEMP/bin/ether" ./cmd/ether
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Conformance check
+        run: |
+          cp -r dbz-recut "$RUNNER_TEMP/dbz-recut"
+          ether plugin check "$RUNNER_TEMP/dbz-recut"
+      - name: Package
+        if: matrix.ether == 'main'
+        run: |
+          v=$(jq -r .version dbz-recut/manifest.json)
+          ether plugin pack -o "$RUNNER_TEMP/community.dbzrecut-$v.etherpkg" "$RUNNER_TEMP/dbz-recut"
+          ether plugin publish --url "https://github.com/EsmailELBoBDev2/ether-community-plugins/releases/download/community.dbzrecut-v$v/community.dbzrecut-$v.etherpkg" "$RUNNER_TEMP/dbz-recut" > "$RUNNER_TEMP/community.dbzrecut.yaml"
+      - uses: actions/upload-artifact@v4
+        if: matrix.ether == 'main'
+        with:
+          name: dbz-recut-package
+          path: |
+            ${{ runner.temp }}/*.etherpkg
+            ${{ runner.temp }}/community.dbzrecut.yaml
