@@ -206,6 +206,23 @@ function episodes() {
   return out;
 }
 
+// Credits of Dragon Ball Z itself; the recut has no TMDB entry to take them from.
+const CREDITS = {
+  studios: ["Toei Animation"],
+  cast: [
+    { name: "Masako Nozawa", role: "Goku / Gohan / Goten (voice)" },
+    { name: "Ryo Horikawa", role: "Vegeta (voice)" },
+    { name: "Toshio Furukawa", role: "Piccolo (voice)" },
+    { name: "Mayumi Tanaka", role: "Krillin (voice)" },
+    { name: "Hiromi Tsuru", role: "Bulma (voice)" },
+    { name: "Ryusei Nakao", role: "Freeza (voice)" },
+    { name: "Norio Wakamoto", role: "Cell (voice)" },
+    { name: "Kozo Shioya", role: "Majin Buu (voice)" },
+  ],
+  directors: ["Daisuke Nishio"],
+  writers: ["Akira Toriyama"],
+};
+
 function showItem(art) {
   return withEtag({
     id: SHOW_ID,
@@ -217,7 +234,12 @@ function showItem(art) {
     playable: false,
     childCount: ARCS.length + 1,
     leafCount: episodes().length,
-    fields: { genres: ["Animation", "Action & Adventure", "Sci-Fi & Fantasy"], editor: "Team Kienzan", contentRating: "TV-PG" },
+    fields: {
+      genres: ["Animation", "Action & Adventure", "Sci-Fi & Fantasy"],
+      ...CREDITS,
+      editor: "Team Kienzan",
+      contentRating: "TV-PG",
+    },
     art: artOf(art.poster, art.backdrop),
   });
 }
