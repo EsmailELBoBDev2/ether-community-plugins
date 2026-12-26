@@ -10,6 +10,9 @@ const ADULT = { name: "Primarily Adult Cast", rank: 90 };
 const anime = (id, extra = {}) => ({ id, isAdult: true, title: { romaji: `Show ${id}` }, episodes: 2, status: "FINISHED", startDate: { year: 2020 }, updatedAt: 4e9, tags: [ADULT], ...extra });
 const scene = (id, extra = {}) => ({ id, title: `Scene ${id}`, date: "2026-12-01", ...extra });
 
+// Stored titles the removal names, read from the source.
+const NAMED = [...read("src/barred.ts").matchAll(/^  "((?:scene|movie|jav)_[0-9a-f-]{36})",$/gm)].map((m) => m[1]);
+
 // Every record but the first of each list has to stay out.
 const ANIME = [
   anime(1),
@@ -132,9 +135,10 @@ for (const [name, settings] of [["on", {}], ["turned off since", { includeHentai
         if (out.complete) break;
       }
       assert.equal(out.complete, true);
-      assert.deepEqual([...new Set(deletes)].sort(), BARRED);
+      assert.deepEqual([...new Set(deletes)].filter((id) => !NAMED.includes(id)).sort(), BARRED);
+      assert.ok(NAMED.length > 0 && NAMED.every((id) => deletes.includes(id)));
       assert.deepEqual(ids(upserts), name === "on" ? KEPT : ["scene_ok"]);
-      assert.match(cursor, /^\d{4}-\d\d-\d\d\|b1$/);
+      assert.match(cursor, /^\d{4}-\d\d-\d\d\|b2$/);
       // Later passes no longer search for them, but still drop what they meet.
       Date.now = () => real() + 3600_000;
       const fetch = globalThis.ether.http.fetch;
@@ -186,4 +190,40 @@ test("there is no Live Cams tab, and no setting for the rules", () => {
   assert.ok(!/livecam|chaturbate\.com|camsoda\.com/i.test(JSON.stringify(manifest) + read("settings.schema.json")));
   assert.ok(!/loli|shota|adult cast/i.test(read("settings.schema.json")));
   assert.equal(host()("live").status, 404);
+});
+
+test("a title the removal names stays out even when nothing in its record says why", () => {
+  const call = host();
+  const id = NAMED[0];
+  assert.deepEqual(call("resolve", { item: { id, title: "Plain", fields: {} } }).sources, []);
+});
+
+test("a word's search is read on past a page without a hit", () => {
+  const real = Date.now;
+  try {
+    const call = host({ includeMovies: false, includeJav: false, includeHentai: false });
+    const fetch = globalThis.ether.http.fetch;
+    globalThis.ether.http.fetch = (req) => {
+      const url = new URL(req.url);
+      if (url.searchParams.get("q") !== "loli" || !url.pathname.endsWith("/scenes")) return fetch(req);
+      const page = Number(url.searchParams.get("page"));
+      const data = Array.from({ length: 25 }, (_, i) => scene(`p${page}n${i}`, page === 7 && i === 3 ? { tags: ["Loli"] } : {}));
+      return { status: 200, headers: {}, body: JSON.stringify({ data, meta: { last_page: 60 } }) };
+    };
+    const deletes = [];
+    let cursor = "2026-12-20", out;
+    for (let i = 0; i < 40; i++) {
+      const at = 1.8e12 + i * 61_000;
+      Date.now = () => at;
+      out = call("changes", { cursor, limit: 500 });
+      assert.equal(out.status, 200);
+      deletes.push(...out.deletes);
+      cursor = out.nextCursor;
+      if (out.complete) break;
+    }
+    assert.equal(out.complete, true);
+    assert.ok(deletes.includes("scene_p7n3"));
+  } finally {
+    Date.now = real;
+  }
 });

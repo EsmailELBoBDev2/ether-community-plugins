@@ -8,7 +8,7 @@
 
 declare const ether: any;
 
-import { BARRED_RULES, barredRecord } from "./barred";
+import { BARRED_IDS, BARRED_RULES, barredRecord } from "./barred";
 import {
   AniListError,
   HentaiSettings,
@@ -1701,6 +1701,9 @@ function barredId(kind: ContentKind, row: any): string {
 // What ThePornDB is searched for once per version of the rules, to remove
 // titles an earlier version of this plugin stored.
 const PURGE_QUERIES = ["loli", "lolicon", "shota", "shotacon", "underage", "preteen", "jailbait"];
+// A page without a hit does not end a word: the search also returns titles
+// that only resemble it, in between.
+const PURGE_MIN_PAGES = 10;
 const PURGE_ANIME_PAGES = 100;
 
 function handleChanges(body: Record<string, any>, settings: PluginSettings) {
@@ -1735,6 +1738,7 @@ function handleChanges(body: Record<string, any>, settings: PluginSettings) {
   const deletes: string[] = [];
   let fetches = 0;
   const stored = apiKey ? (["scene", "movie", "jav"] as ContentKind[]) : [];
+  if (stored.length > 0 && state.purge === 0 && state.page === 1) deletes.push(...BARRED_IDS);
   while (state.purge >= 0 && state.purge < PURGE_QUERIES.length * stored.length && fetches < 25) {
     const kind = stored[state.purge % stored.length];
     const q = PURGE_QUERIES[Math.floor(state.purge / stored.length)];
@@ -1744,7 +1748,7 @@ function handleChanges(body: Record<string, any>, settings: PluginSettings) {
       const found = rows.map((row: any) => barredId(kind, row)).filter(Boolean);
       deletes.push(...found);
       const lastPage = extractLastPage(doc);
-      if (found.length > 0 && rows.length >= BROWSE_PER_PAGE && (lastPage === 0 || state.page < lastPage) && state.page < 40) state.page++;
+      if ((found.length > 0 || state.page < PURGE_MIN_PAGES) && rows.length >= BROWSE_PER_PAGE && (lastPage === 0 || state.page < lastPage) && state.page < 40) state.page++;
       else {
         state.purge++;
         state.page = 1;

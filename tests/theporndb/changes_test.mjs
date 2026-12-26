@@ -42,7 +42,7 @@ function host(refuse) {
     urls,
     warnings,
     changes(cursor, purged = true) {
-      if (purged && /^[0-9-]+$/.test(cursor)) cursor += "|b1";
+      if (purged && /^[0-9-]+$/.test(cursor)) cursor += "|b2";
       const res = globalThis.handle({ method: "POST", path: "/ether/v1/kinds/adult/changes", body: JSON.stringify({ cursor, limit: 500 }) });
       return { status: res.status, ...(typeof res.body === "string" ? JSON.parse(res.body) : res.body) };
     },
@@ -66,7 +66,7 @@ test("a kind refused outright is skipped, logged with ThePornDB's reason, and re
   const out = h.changes("2026-11-28");
   assert.equal(out.status, 200);
   assert.equal(out.complete, true);
-  assert.equal(out.nextCursor, "2026-11-28|b1");
+  assert.equal(out.nextCursor, "2026-11-28|b2");
   assert.ok(h.warnings.some((w) => w.includes("422") && w.includes("date: The date is not a valid date.")), h.warnings.join("\n"));
 });
 
@@ -75,7 +75,7 @@ test("an accepted listing keeps the date filter and advances the cursor", () => 
   const out = h.changes("2026-11-28");
   assert.equal(out.status, 200);
   assert.ok(h.urls.every((u) => u.includes("date_operation")), h.urls.join("\n"));
-  if (out.complete) assert.notEqual(out.nextCursor, "2026-11-28|b1");
+  if (out.complete) assert.notEqual(out.nextCursor, "2026-11-28|b2");
 });
 
 test("a rate limit part-way through keeps what was read and continues from there", () => {
@@ -95,7 +95,7 @@ test("a rate limit part-way through keeps what was read and continues from there
 test("a rate limit on the first request still answers 429", () => {
   host(() => false);
   globalThis.ether.http.fetch = () => ({ status: 429, headers: { "Retry-After": "30" }, body: "" });
-  const res = globalThis.handle({ method: "POST", path: "/ether/v1/kinds/adult/changes", body: JSON.stringify({ cursor: "2026-11-20|b1", limit: 500 }) });
+  const res = globalThis.handle({ method: "POST", path: "/ether/v1/kinds/adult/changes", body: JSON.stringify({ cursor: "2026-11-20|b2", limit: 500 }) });
   assert.equal(res.status, 429);
 });
 

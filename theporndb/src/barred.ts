@@ -4,7 +4,7 @@
 
 // BARRED_RULES names this version of the rules in the sync cursor. Raise it
 // when they change, so the next sync removes stored titles they now bar.
-export const BARRED_RULES = "|b1";
+export const BARRED_RULES = "|b2";
 
 const BARRED_WORDS =
   /(^|[^\p{L}\p{N}])(loli(s|con)?|shota(s|con|kon)?|toddler ?con|under ?aged?|pre ?teens?|jail ?bait)(?=$|[^\p{L}\p{N}])|ロリ|ショタ/iu;
@@ -22,9 +22,36 @@ export function barredText(...texts: unknown[]): boolean {
   return texts.some((t) => BARRED_WORDS.test(plain(t)));
 }
 
+// Titles these rules bar that ThePornDB's word search does not return, because
+// only a tag or the description says so. The removal names them outright.
+export const BARRED_IDS = [
+  "jav_06d5d968-cf02-44d7-aea6-c1d772929098",
+  "jav_2952a00f-2e8b-49a8-a4f9-f03ac78fea89",
+  "jav_323d31a1-a53a-477e-9817-8115a4143ee1",
+  "jav_37bb855d-eca9-4471-8e12-3ce16f0dc528",
+  "jav_38dd8b1b-bdd3-4a8e-b11b-3053f5d105bc",
+  "jav_3f2d5252-f9be-4601-bb44-bc5df0772cef",
+  "jav_48ecf344-3c1d-4a41-9f41-911ff0591902",
+  "jav_68183fd9-e273-4192-bcee-a50e3b13c712",
+  "jav_6a503293-53cc-4083-a3b4-d930ad63f697",
+  "jav_91465629-be13-45cf-8ae0-a61463c6e8c1",
+  "jav_956914aa-2d69-47cc-a13f-bf7faa574de0",
+  "jav_cf433673-7d80-4d02-a857-e9faf21c8368",
+  "jav_d8a54004-831e-49fc-bd6b-731e7d11e9f2",
+  "jav_f79a7df3-7134-4306-a302-fc8dae5bb0e3",
+  "scene_27574c1a-b98e-41ec-9298-2743d1c3b079",
+  "scene_3d11e625-9c01-494b-b884-78c12733ff36",
+];
+const BARRED_UUIDS = new Set(BARRED_IDS.map((id) => id.slice(id.indexOf("_") + 1)));
+
+function barredUuid(id: unknown): boolean {
+  return typeof id === "string" && BARRED_UUIDS.has(id.replace(/^(scene|movie|jav)_/, "").toLowerCase());
+}
+
 // barredRecord checks a ThePornDB record, or a title Ether stored from one.
 export function barredRecord(rec: any): boolean {
   if (!rec || typeof rec !== "object") return false;
+  if ([rec.id, rec._id, rec.uuid].some(barredUuid)) return true;
   const tags = [...names(rec.tags), ...names(rec.fields?.tags)];
   if (tags.some((t) => plain(t).trim().toLowerCase() === "lolita")) return true;
   return barredText(rec.title, rec.description, rec.summary, ...tags, ...names(rec.aliases), ...names(rec.hints?.aliases));
