@@ -32,6 +32,7 @@ The Books changes (1.0.6 – 1.0.11) were made in `books/dist/plugin.js`, the bu
 
 ### `community.theporndb.adult`
 
+- ThePornDB, removing stored titles: if one sync would remove more than half of the library, Ether removes nothing and pauses. This can happen after an update when the library is mostly AniList titles. Open the library's settings: **Library sync** says how many titles it is about. **Remove the … missing items** carries the removal out; **Keep existing items** leaves them listed, though the plugin still refuses to open or play a title its rules bar.
 - 1.18.8: the first sync also removes stored titles that ThePornDB's word search does not return, and reads further into its results.
 - 1.18.7: titles that sexualise minors are always left out, from every source, and removed if an earlier version stored them (`src/barred.ts`). AniList titles need its "Primarily Adult Cast" tag. The Live Cams tab, its settings and its three addresses are gone.
 - 1.18.6: a title's studio is shown on its page in Vela (the `studios` field is now a fact).
