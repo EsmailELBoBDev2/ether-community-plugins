@@ -32,7 +32,7 @@ var __plugin = (() => {
   });
 
   // theporndb/src/barred.ts
-  var BARRED_RULES = "|b2";
+  var BARRED_RULES = "|b3";
   var BARRED_WORDS = /(^|[^\p{L}\p{N}])(loli(s|con)?|shota(s|con|kon)?|toddler ?con|under ?aged?|pre ?teens?|jail ?bait)(?=$|[^\p{L}\p{N}])|ロリ|ショタ/iu;
   function plain(s) {
     return typeof s === "string" ? s.normalize("NFKC").replace(/[-_.]+/g, " ") : "";
@@ -43,6 +43,19 @@ var __plugin = (() => {
   }
   function barredText(...texts) {
     return texts.some((t) => BARRED_WORDS.test(plain(t)));
+  }
+  var LOLITA = /(^|[^\p{L}\p{N}])lolita/u;
+  var LOLITA_NAME = /(^|[^\p{L}\p{N}])lolita(?=$|[^\p{L}\p{N}])/gu;
+  function lolitaTheme(credited, texts) {
+    const cast = credited.map((n) => plain(n).trim().toLowerCase()).filter((n) => LOLITA.test(n));
+    return texts.some((t) => {
+      let s = plain(t).toLowerCase();
+      if (cast.length > 0) {
+        for (const name of cast) s = s.split(name).join(" ");
+        s = s.replace(LOLITA_NAME, "$1");
+      }
+      return LOLITA.test(s);
+    });
   }
   var BARRED_IDS = [
     "jav_06d5d968-cf02-44d7-aea6-c1d772929098",
@@ -71,7 +84,9 @@ var __plugin = (() => {
     if ([rec.id, rec._id, rec.uuid].some(barredUuid)) return true;
     const tags = [...names(rec.tags), ...names(rec.fields?.tags)];
     if (tags.some((t) => plain(t).trim().toLowerCase() === "lolita")) return true;
-    return barredText(rec.title, rec.description, rec.summary, ...tags, ...names(rec.aliases), ...names(rec.hints?.aliases));
+    const texts = [rec.title, rec.description, rec.summary, ...tags, ...names(rec.aliases), ...names(rec.hints?.aliases)];
+    const cast = [...names(rec.performers), ...names(rec.fields?.performers), ...names(rec.hints?.performers)];
+    return barredText(...texts) || lolitaTheme(cast, texts);
   }
   var ADULT_CAST = "primarily adult cast";
   var MINOR_TAGS = /* @__PURE__ */ new Set([
@@ -1813,7 +1828,7 @@ var __plugin = (() => {
     const id = scalarString(row?.id || row?._id || row?.uuid);
     return validTpdbId(id) && barredRecord(row) ? `${kind}_${id}` : "";
   }
-  var PURGE_QUERIES = ["loli", "lolicon", "shota", "shotacon", "underage", "preteen", "jailbait"];
+  var PURGE_QUERIES = ["loli", "lolicon", "lolita", "lolitas", "shota", "shotacon", "underage", "preteen", "jailbait"];
   var PURGE_MIN_PAGES = 10;
   var PURGE_ANIME_PAGES = 100;
   function handleChanges(body, settings) {

@@ -1700,7 +1700,7 @@ function barredId(kind: ContentKind, row: any): string {
 
 // What ThePornDB is searched for once per version of the rules, to remove
 // titles an earlier version of this plugin stored.
-const PURGE_QUERIES = ["loli", "lolicon", "shota", "shotacon", "underage", "preteen", "jailbait"];
+const PURGE_QUERIES = ["loli", "lolicon", "lolita", "lolitas", "shota", "shotacon", "underage", "preteen", "jailbait"];
 // A page without a hit does not end a word: the search also returns titles
 // that only resemble it, in between.
 const PURGE_MIN_PAGES = 10;

@@ -4,7 +4,7 @@
 
 // BARRED_RULES names this version of the rules in the sync cursor. Raise it
 // when they change, so the next sync removes stored titles they now bar.
-export const BARRED_RULES = "|b2";
+export const BARRED_RULES = "|b3";
 
 const BARRED_WORDS =
   /(^|[^\p{L}\p{N}])(loli(s|con)?|shota(s|con|kon)?|toddler ?con|under ?aged?|pre ?teens?|jail ?bait)(?=$|[^\p{L}\p{N}])|ロリ|ショタ/iu;
@@ -20,6 +20,23 @@ function names(list: unknown): string[] {
 
 export function barredText(...texts: unknown[]): boolean {
   return texts.some((t) => BARRED_WORDS.test(plain(t)));
+}
+
+// "Lolita" is a theme, but also a performer's name. The name of someone the
+// title credits is let through; every other use bars it.
+const LOLITA = /(^|[^\p{L}\p{N}])lolita/u;
+const LOLITA_NAME = /(^|[^\p{L}\p{N}])lolita(?=$|[^\p{L}\p{N}])/gu;
+
+function lolitaTheme(credited: string[], texts: unknown[]): boolean {
+  const cast = credited.map((n) => plain(n).trim().toLowerCase()).filter((n) => LOLITA.test(n));
+  return texts.some((t) => {
+    let s = plain(t).toLowerCase();
+    if (cast.length > 0) {
+      for (const name of cast) s = s.split(name).join(" ");
+      s = s.replace(LOLITA_NAME, "$1");
+    }
+    return LOLITA.test(s);
+  });
 }
 
 // Titles these rules bar that ThePornDB's word search does not return, because
@@ -54,7 +71,9 @@ export function barredRecord(rec: any): boolean {
   if ([rec.id, rec._id, rec.uuid].some(barredUuid)) return true;
   const tags = [...names(rec.tags), ...names(rec.fields?.tags)];
   if (tags.some((t) => plain(t).trim().toLowerCase() === "lolita")) return true;
-  return barredText(rec.title, rec.description, rec.summary, ...tags, ...names(rec.aliases), ...names(rec.hints?.aliases));
+  const texts = [rec.title, rec.description, rec.summary, ...tags, ...names(rec.aliases), ...names(rec.hints?.aliases)];
+  const cast = [...names(rec.performers), ...names(rec.fields?.performers), ...names(rec.hints?.performers)];
+  return barredText(...texts) || lolitaTheme(cast, texts);
 }
 
 const ADULT_CAST = "primarily adult cast";

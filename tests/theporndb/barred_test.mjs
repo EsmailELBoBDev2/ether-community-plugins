@@ -33,6 +33,17 @@ const SCENES = [
   scene("title", { title: "Some LOLI title" }),
   scene("kana", { title: "ロリ" }),
   scene("text", { description: "underage" }),
+  scene("theme", { title: "Sweet Lolitas 3" }),
+  scene("theme2", { title: "Plain", description: "A Lolita maid.", performers: [{ name: "Jane Roe" }] }),
+  scene("theme3", { title: "Lolitazimmer" }),
+  scene("theme4", { title: "Lolita Doe in Lolitas", performers: [{ name: "Lolita Doe" }] }),
+  scene("theme5", { title: "Lolita Doe", tags: ["Lolita"], performers: [{ name: "Lolita Doe" }] }),
+];
+// A performer's own name is not a theme.
+const NAMESAKES = [
+  { title: "Lolita Doe vs Jane Roe", performers: [{ name: "Lolita Doe" }, { name: "Jane Roe" }] },
+  { title: "Two of them", description: "Lolita meets Jane. Lolita's day.", performers: [{ name: "Lolita Doe" }] },
+  { title: "Vivian Lolita at work", performers: ["Vivian Lolita"] },
 ];
 
 function host(settings = {}, kv = new Map()) {
@@ -75,6 +86,24 @@ const BARRED = [
 test("a full sync and a search list only what is allowed", () => {
   assert.deepEqual(ids(host()("browse").items), KEPT);
   assert.deepEqual(ids(host()("search", { query: "some words", limit: 100 }).items), KEPT);
+});
+
+test("a performer named Lolita is not a theme", () => {
+  const call = host();
+  const fetch = globalThis.ether.http.fetch;
+  globalThis.ether.http.fetch = (req) => {
+    const n = /\/scenes\/name(\d)$/.exec(req.url)?.[1];
+    return n ? { status: 200, headers: {}, body: JSON.stringify({ data: scene(`name${n}`, NAMESAKES[n]) }) } : fetch(req);
+  };
+  NAMESAKES.forEach((_, n) => {
+    const out = call(`items/scene_name${n}`);
+    assert.equal(out.status, 200, NAMESAKES[n].title);
+    // What Ether stored from it can still be searched for and played.
+    let searched = 0;
+    globalThis.ether.sources.resolve = () => (searched++, []);
+    call("resolve", { item: out });
+    assert.ok(searched > 0, NAMESAKES[n].title);
+  });
 });
 
 test("a performer's or studio's page leaves them out too", () => {
@@ -138,7 +167,7 @@ for (const [name, settings] of [["on", {}], ["turned off since", { includeHentai
       assert.deepEqual([...new Set(deletes)].filter((id) => !NAMED.includes(id)).sort(), BARRED);
       assert.ok(NAMED.length > 0 && NAMED.every((id) => deletes.includes(id)));
       assert.deepEqual(ids(upserts), name === "on" ? KEPT : ["scene_ok"]);
-      assert.match(cursor, /^\d{4}-\d\d-\d\d\|b2$/);
+      assert.match(cursor, /^\d{4}-\d\d-\d\d\|b3$/);
       // Later passes no longer search for them, but still drop what they meet.
       Date.now = () => real() + 3600_000;
       const fetch = globalThis.ether.http.fetch;
