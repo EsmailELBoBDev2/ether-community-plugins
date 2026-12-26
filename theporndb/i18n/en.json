@@ -63,7 +63,7 @@
   "setup_guide": "Save a personal API token in setup, and scope viewer access in Viewers.",
   "test_action": "Test connection",
   "include_hentai": "Sync hentai",
-  "include_hentai_hint": "Add adult anime episodes from AniList. Only titles AniList marks as having an adult cast are listed.",
+  "include_hentai_hint": "Add adult anime episodes from AniList, only from titles it marks as having an adult cast.",
   "hentai_titles": "Hentai titles to sync",
   "hentai_titles_hint": "How many AniList titles to list, each with its episodes, from 50 to 3000.",
   "hentai_order": "Which hentai titles",
