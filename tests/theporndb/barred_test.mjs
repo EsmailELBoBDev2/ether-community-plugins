@@ -43,7 +43,7 @@ const SCENES = [
 const NAMESAKES = [
   { title: "Lolita Doe vs Jane Roe", performers: [{ name: "Lolita Doe" }, { name: "Jane Roe" }] },
   { title: "Two of them", description: "Lolita meets Jane. Lolita's day.", performers: [{ name: "Lolita Doe" }] },
-  { title: "Vivian Lolita at work", performers: ["Vivian Lolita"] },
+  { title: "Vivian Lolita at work", performers: [{ name: "Vivian Lolita" }] },
 ];
 
 function host(settings = {}, kv = new Map()) {
