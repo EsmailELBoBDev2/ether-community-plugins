@@ -19,7 +19,7 @@ var __plugin = (() => {
   var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
   var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key !== "symbol" ? key + "" : key, value);
 
-  // theporndb/src/plugin.ts
+  // src/plugin.ts
   var plugin_exports = {};
   __export(plugin_exports, {
     handle: () => handle,
@@ -31,548 +31,45 @@ var __plugin = (() => {
     tpdbQueries: () => tpdbQueries
   });
 
-  // theporndb/src/livecams.ts
-  var KV_CACHE_PREFIX = "livecams:cache:";
-  var CACHE_TTL_MS = 6e4;
-  var MAX_CACHED_ROOMS_PER_SITE = 80;
-  var BROWSER_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
-  var VALID_USERNAME_RE = /^[a-z0-9][a-z0-9_.-]{0,63}$/i;
-  function siteLabelFor(site) {
-    return site === "chaturbate" ? "Chaturbate" : "CamSoda";
+  // src/barred.ts
+  var BARRED_RULES = "|b1";
+  var BARRED_WORDS = /(^|[^\p{L}\p{N}])(loli(s|con)?|shota(s|con|kon)?|toddler ?con|under ?aged?|pre ?teens?|jail ?bait)(?=$|[^\p{L}\p{N}])|ロリ|ショタ/iu;
+  function plain(s) {
+    return typeof s === "string" ? s.normalize("NFKC").replace(/[-_.]+/g, " ") : "";
   }
-  function channelIdFor(site, username) {
-    const clean = normalizeUsername(username);
-    return `${site === "chaturbate" ? "cb" : "cs"}_${clean}`;
+  function names(list) {
+    if (!Array.isArray(list)) return [];
+    return list.map((t) => typeof t === "string" ? t : typeof t?.name === "string" ? t.name : "").filter(Boolean);
   }
-  function normalizeUsername(raw) {
-    return String(raw || "").trim().replace(/^@+/, "").toLowerCase();
+  function barredText(...texts) {
+    return texts.some((t) => BARRED_WORDS.test(plain(t)));
   }
-  function isValidUsername(raw) {
-    const clean = normalizeUsername(raw);
-    return clean.length > 0 && VALID_USERNAME_RE.test(clean);
+  function barredRecord(rec) {
+    if (!rec || typeof rec !== "object") return false;
+    const tags = [...names(rec.tags), ...names(rec.fields?.tags)];
+    if (tags.some((t) => plain(t).trim().toLowerCase() === "lolita")) return true;
+    return barredText(rec.title, rec.description, rec.summary, ...tags, ...names(rec.aliases), ...names(rec.hints?.aliases));
   }
-  function parseChannelId(rawId) {
-    const clean = String(rawId || "").trim().toLowerCase();
-    if (clean.startsWith("cb_")) {
-      const u = clean.slice(3);
-      return isValidUsername(u) ? { site: "chaturbate", username: u } : null;
-    }
-    if (clean.startsWith("cs_")) {
-      const u = clean.slice(3);
-      return isValidUsername(u) ? { site: "camsoda", username: u } : null;
-    }
-    return null;
-  }
-  function roomUrlFor(site, username) {
-    const u = encodeURIComponent(normalizeUsername(username));
-    return site === "chaturbate" ? `https://chaturbate.com/${u}/` : `https://www.camsoda.com/${u}`;
-  }
-  function kvGetStr(key) {
-    if (typeof ether === "undefined" || !ether.kv) return "";
-    try {
-      const v = ether.kv.get(key);
-      return typeof v === "string" ? v : "";
-    } catch {
-      return "";
-    }
-  }
-  function kvPutStr(key, value) {
-    if (typeof ether === "undefined" || !ether.kv) return;
-    try {
-      ether.kv.put(key, value);
-    } catch {
-    }
-  }
-  function clipText(s, max) {
-    const clean = String(s || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
-    if (clean.length <= max) return clean;
-    return clean.slice(0, Math.max(0, max - 1)).trimEnd() + "...";
-  }
-  function normalizeThumb(raw) {
-    const s = String(raw || "").trim();
-    if (!s) return "";
-    if (s.startsWith("https://")) return s;
-    if (s.startsWith("//")) return "https:" + s;
-    if (s.startsWith("http://")) return "https://" + s.slice("http://".length);
-    return "";
-  }
-  function fetchJson(url, headers, timeoutMs) {
-    if (typeof ether === "undefined" || !ether.http || typeof ether.http.fetch !== "function") {
-      return { ok: false, status: 0, data: null, error: "HTTP client unavailable" };
-    }
-    try {
-      const resp = ether.http.fetch({
-        method: "GET",
-        url,
-        headers: {
-          "User-Agent": BROWSER_UA,
-          Accept: "application/json, text/plain, */*",
-          ...headers
-        },
-        timeoutMs
-      });
-      const status = Number(resp?.status || 0);
-      const body = typeof resp?.body === "string" ? resp.body : "";
-      if (status < 200 || status >= 300) {
-        return { ok: false, status, data: null, error: `HTTP ${status}` };
-      }
-      try {
-        return { ok: true, status, data: body ? JSON.parse(body) : null, error: "" };
-      } catch {
-        return { ok: false, status, data: null, error: "Invalid JSON response" };
-      }
-    } catch (err) {
-      const msg = String(err?.message || err || "Network error");
-      return { ok: false, status: 0, data: null, error: msg };
-    }
-  }
-  function fetchChaturbateRooms(gender, query, limit, timeoutMs) {
-    const capped = Math.max(1, Math.min(90, Math.trunc(limit || 60)));
-    const params = [`limit=${capped}`, "offset=0"];
-    if (gender === "f") params.push("genders=f");
-    else if (gender === "fc") params.push("genders=f,c");
-    if (query) params.push(`keywords=${encodeURIComponent(query)}`);
-    const url = `https://chaturbate.com/api/ts/roomlist/room-list/?${params.join("&")}`;
-    const res = fetchJson(url, { Referer: "https://chaturbate.com/" }, timeoutMs);
-    if (!res.ok) {
-      return { rooms: [], totalCount: 0, error: res.error };
-    }
-    const rawRooms = Array.isArray(res.data?.rooms) ? res.data.rooms : [];
-    const rooms = [];
-    for (const r of rawRooms) {
-      if (!r || typeof r !== "object") continue;
-      const show = String(r.current_show || "public").toLowerCase();
-      if (show && show !== "public") continue;
-      const username = normalizeUsername(r.username);
-      if (!isValidUsername(username)) continue;
-      const tags = Array.isArray(r.tags) ? r.tags.map((t) => String(t || "").trim().toLowerCase()).filter(Boolean).slice(0, 6) : [];
-      rooms.push({
-        id: channelIdFor("chaturbate", username),
-        site: "chaturbate",
-        siteLabel: "Chaturbate",
-        username,
-        displayName: String(r.username || username).trim() || username,
-        subject: clipText(String(r.room_subject || ""), 120),
-        tags,
-        viewers: Math.max(0, Math.trunc(Number(r.num_users) || 0)),
-        gender: String(r.gender || "").toLowerCase(),
-        thumb: `https://jpeg.live.mmcdn.com/stream?room=${encodeURIComponent(username)}&f=${Math.floor(Date.now() / 18e4)}`,
-        live: true,
-        roomUrl: roomUrlFor("chaturbate", username)
-      });
-    }
-    return {
-      rooms,
-      totalCount: Math.max(rooms.length, Math.trunc(Number(res.data?.total_count) || 0)),
-      error: ""
-    };
-  }
-  function fetchCamSodaBrowseReact(gender, limit, timeoutMs) {
-    const params = ["p=1"];
-    if (gender === "f") params.push("gender-hide=c,t,m");
-    else if (gender === "fc") params.push("gender-hide=t,m");
-    const url = `https://www.camsoda.com/api/v1/browse/react?${params.join("&")}`;
-    const res = fetchJson(url, { Referer: "https://www.camsoda.com/" }, timeoutMs);
-    if (!res.ok) {
-      return { rooms: [], totalCount: 0, error: res.error };
-    }
-    const list = Array.isArray(res.data?.userList) ? res.data.userList : [];
-    const rooms = [];
-    for (const r of list) {
-      if (!r || typeof r !== "object") continue;
-      const status = String(r.status || "").toLowerCase();
-      if (status !== "online") continue;
-      if (!r.streamEdgeUrl || !r.streamName) continue;
-      const username = normalizeUsername(r.username);
-      if (!isValidUsername(username)) continue;
-      const tags = Array.isArray(r.flagList) ? r.flagList.map((t) => String(t || "").trim().toLowerCase()).filter(Boolean).slice(0, 6) : [];
-      rooms.push({
-        id: channelIdFor("camsoda", username),
-        site: "camsoda",
-        siteLabel: "CamSoda",
-        username,
-        displayName: String(r.displayName || r.username || username).trim() || username,
-        subject: clipText(String(r.subjectText || ""), 120),
-        tags,
-        viewers: Math.max(0, Math.trunc(Number(r.connectionCount) || 0)),
-        gender: gender === "f" ? "f" : "",
-        thumb: normalizeThumb(r.thumbUrl),
-        live: true,
-        roomUrl: roomUrlFor("camsoda", username)
-      });
-      if (rooms.length >= limit) break;
-    }
-    return {
-      rooms,
-      totalCount: Math.max(rooms.length, Math.trunc(Number(res.data?.totalCount) || 0)),
-      error: ""
-    };
-  }
-  function fetchCamSodaSearchFast(gender, query, limit, timeoutMs) {
-    const q = query.trim().toLowerCase();
-    let pool = [];
-    const cached = readSiteCache("camsoda", gender);
-    if (cached && cached.rooms.length > 0 && Date.now() - cached.fetchedAt < CACHE_TTL_MS) {
-      pool = cached.rooms;
-    } else {
-      const p1 = fetchCamSodaBrowseReact(gender, 98, Math.min(timeoutMs, 1100));
-      if (p1.error) return p1;
-      writeSiteCache("camsoda", gender, p1.rooms, p1.totalCount);
-      pool = p1.rooms;
-    }
-    const matched = filterRoomsByQuery(pool, q);
-    const seen = new Set(matched.map((r) => r.id));
-    const candHandle = normalizeUsername(q);
-    if (isValidUsername(candHandle) && !seen.has(channelIdFor("camsoda", candHandle))) {
-      const probe = resolveCamSodaStream(candHandle, Math.min(timeoutMs, 800));
-      if (probe.url) {
-        matched.unshift({
-          id: channelIdFor("camsoda", candHandle),
-          site: "camsoda",
-          siteLabel: "CamSoda",
-          username: candHandle,
-          displayName: candHandle,
-          subject: "Live public room on CamSoda",
-          tags: [],
-          viewers: 0,
-          gender: "",
-          thumb: "",
-          live: true,
-          roomUrl: roomUrlFor("camsoda", candHandle)
-        });
-      }
-    }
-    const rooms = matched.slice(0, limit);
-    return { rooms, totalCount: matched.length, error: "" };
-  }
-  function filterRoomsByQuery(rooms, query) {
-    const q = query.trim().toLowerCase();
-    if (!q) return rooms;
-    return rooms.filter((r) => {
-      if (r.username.includes(q)) return true;
-      if (r.displayName.toLowerCase().includes(q)) return true;
-      if (r.subject.toLowerCase().includes(q)) return true;
-      return r.tags.some((t) => t.includes(q));
-    });
-  }
-  function cacheKey(site, gender) {
-    return `${KV_CACHE_PREFIX}${site}:${gender}`;
-  }
-  function readSiteCache(site, gender) {
-    const raw = kvGetStr(cacheKey(site, gender));
-    if (!raw) return null;
-    try {
-      const doc = JSON.parse(raw);
-      if (!doc || !Array.isArray(doc.rooms)) return null;
-      return {
-        fetchedAt: Number(doc.fetchedAt) || 0,
-        totalCount: Number(doc.totalCount) || doc.rooms.length,
-        rooms: doc.rooms
-      };
-    } catch {
-      return null;
-    }
-  }
-  function writeSiteCache(site, gender, rooms, totalCount) {
-    const compact = {
-      fetchedAt: Date.now(),
-      totalCount,
-      rooms: rooms.slice(0, MAX_CACHED_ROOMS_PER_SITE)
-    };
-    kvPutStr(cacheKey(site, gender), JSON.stringify(compact));
-  }
-  function listLiveRooms(settings, opts = {}) {
-    const siteFilter = opts.site || "all";
-    const query = String(opts.query || "").trim();
-    const limit = Math.max(1, Math.min(100, Math.trunc(opts.limit || settings.camTopLimit || 30)));
-    const forceRefresh = Boolean(opts.forceRefresh);
-    const viewBudget = Boolean(opts.viewBudget);
-    const activeSites = [];
-    if (settings.enableChaturbate && (siteFilter === "all" || siteFilter === "chaturbate")) {
-      activeSites.push("chaturbate");
-    }
-    if (settings.enableCamSoda && (siteFilter === "all" || siteFilter === "camsoda")) {
-      activeSites.push("camsoda");
-    }
-    const perSiteTimeout = opts.timeoutMs || (viewBudget ? activeSites.length > 1 ? 850 : 1400 : 8e3);
-    const bySite = { chaturbate: [], camsoda: [] };
-    const warnings = [];
-    const siteCounts = { chaturbate: 0, camsoda: 0 };
-    let latestFetched = 0;
-    let stale = false;
-    const now = Date.now();
-    for (const site of activeSites) {
-      if (query) {
-        const fetched2 = site === "chaturbate" ? fetchChaturbateRooms(settings.camGenderFilter, query, Math.min(limit, 60), perSiteTimeout) : fetchCamSodaSearchFast(settings.camGenderFilter, query, Math.min(limit, 60), perSiteTimeout);
-        if (!fetched2.error) {
-          bySite[site].push(...fetched2.rooms);
-          siteCounts[site] = fetched2.rooms.length;
-          latestFetched = Math.max(latestFetched, now);
-        } else {
-          const cached2 = readSiteCache(site, settings.camGenderFilter);
-          if (cached2 && cached2.rooms.length > 0) {
-            const matched = filterRoomsByQuery(cached2.rooms, query);
-            bySite[site].push(...matched);
-            siteCounts[site] = matched.length;
-            latestFetched = Math.max(latestFetched, cached2.fetchedAt);
-            stale = true;
-          }
-          warnings.push(`${siteLabelFor(site)}: ${fetched2.error}`);
-        }
-        continue;
-      }
-      const cached = readSiteCache(site, settings.camGenderFilter);
-      const cacheFresh = cached !== null && now - cached.fetchedAt < CACHE_TTL_MS && !forceRefresh;
-      if (cacheFresh && cached) {
-        bySite[site].push(...cached.rooms);
-        siteCounts[site] = cached.rooms.length;
-        latestFetched = Math.max(latestFetched, cached.fetchedAt);
-        continue;
-      }
-      const fetchLimit = Math.max(limit, 60);
-      const fetched = site === "chaturbate" ? fetchChaturbateRooms(settings.camGenderFilter, "", fetchLimit, perSiteTimeout) : fetchCamSodaBrowseReact(settings.camGenderFilter, fetchLimit, perSiteTimeout);
-      if (!fetched.error) {
-        writeSiteCache(site, settings.camGenderFilter, fetched.rooms, fetched.totalCount);
-        bySite[site].push(...fetched.rooms);
-        siteCounts[site] = fetched.rooms.length;
-        latestFetched = Math.max(latestFetched, now);
-      } else if (cached && cached.rooms.length > 0) {
-        bySite[site].push(...cached.rooms);
-        siteCounts[site] = cached.rooms.length;
-        latestFetched = Math.max(latestFetched, cached.fetchedAt);
-        stale = true;
-        warnings.push(`${siteLabelFor(site)}: showing cached snapshot (${fetched.error})`);
-      } else {
-        warnings.push(`${siteLabelFor(site)}: ${fetched.error}`);
-      }
-    }
-    for (const s of activeSites) {
-      bySite[s].sort((a, b) => b.viewers - a.viewers);
-    }
-    let merged = [];
-    if (activeSites.length > 1) {
-      let i = 0;
-      while (merged.length < limit) {
-        let addedAny = false;
-        for (const s of activeSites) {
-          if (i < bySite[s].length && merged.length < limit) {
-            merged.push(bySite[s][i]);
-            addedAny = true;
-          }
-        }
-        if (!addedAny) break;
-        i++;
-      }
-    } else if (activeSites.length === 1) {
-      merged = bySite[activeSites[0]].slice(0, limit);
-    }
-    return {
-      rooms: merged,
-      fetchedAt: latestFetched,
-      stale,
-      warnings,
-      siteCounts
-    };
-  }
-  function resolveChaturbateStream(username, timeoutMs) {
-    const clean = normalizeUsername(username);
-    const url = `https://chaturbate.com/api/chatvideocontext/${encodeURIComponent(clean)}/`;
-    const res = fetchJson(
-      url,
-      { Referer: `https://chaturbate.com/${encodeURIComponent(clean)}/` },
-      Math.min(timeoutMs, 1400)
-    );
-    if (!res.ok || !res.data || typeof res.data !== "object") {
-      return {
-        url: "",
-        site: "chaturbate",
-        username: clean,
-        roomStatus: res.error || "unavailable"
-      };
-    }
-    const status = String(res.data.room_status || "offline").toLowerCase();
-    const hls = typeof res.data.hls_source === "string" ? res.data.hls_source.trim() : "";
-    if (status === "public" && hls.startsWith("https://")) {
-      return {
-        url: hls,
-        headers: {
-          Referer: "https://chaturbate.com/",
-          "User-Agent": BROWSER_UA
-        },
-        site: "chaturbate",
-        username: clean,
-        roomStatus: "public"
-      };
-    }
-    return {
-      url: "",
-      site: "chaturbate",
-      username: clean,
-      roomStatus: status || "offline"
-    };
-  }
-  function resolveCamSodaStream(username, timeoutMs) {
-    const clean = normalizeUsername(username);
-    const guestId = 1e4 + Math.floor(Math.random() * 89999);
-    const url = `https://www.camsoda.com/api/v1/video/vtoken/${encodeURIComponent(clean)}?username=guest_${guestId}`;
-    const res = fetchJson(
-      url,
-      { Referer: `https://www.camsoda.com/${encodeURIComponent(clean)}` },
-      timeoutMs
-    );
-    if (!res.ok || !res.data || typeof res.data !== "object") {
-      return {
-        url: "",
-        site: "camsoda",
-        username: clean,
-        roomStatus: res.error || "unavailable"
-      };
-    }
-    const edges = Array.isArray(res.data.edge_servers) ? res.data.edge_servers : [];
-    const streamName = typeof res.data.stream_name === "string" ? res.data.stream_name.trim() : "";
-    const token = typeof res.data.token === "string" ? res.data.token.trim() : "";
-    const statusStr = String(res.data.status ?? "").toLowerCase();
-    if (edges.length > 0 && streamName && token && statusStr !== "private" && statusStr !== "offline") {
-      const edge = String(edges[0]).replace(/^https?:\/\//, "").replace(/\/+$/, "");
-      const encTok = encodeURIComponent(token);
-      const streamHeaders = {
-        Referer: "https://www.camsoda.com/",
-        Origin: "https://www.camsoda.com",
-        "User-Agent": BROWSER_UA
-      };
-      let trackPrefix = "";
-      try {
-        const masterUrl = `https://${edge}/${streamName}_v1/index.m3u8?token=${encTok}`;
-        const mRes = ether.http.fetch({
-          method: "GET",
-          url: masterUrl,
-          headers: streamHeaders,
-          timeoutMs: Math.min(timeoutMs, 1e3)
-        });
-        if (mRes && mRes.status >= 200 && mRes.status < 300 && typeof mRes.body === "string") {
-          const lines = mRes.body.split(/\r?\n/);
-          let bestVideo = "";
-          let bestPixels = -1;
-          let audioTrack = "";
-          for (let i = 0; i < lines.length; i++) {
-            const line = lines[i].trim();
-            if (line.startsWith("#EXT-X-MEDIA:") && line.includes("TYPE=AUDIO")) {
-              const am = line.match(/tracks-(a\d+)\//);
-              if (am && (!audioTrack || line.includes("DEFAULT=YES"))) {
-                audioTrack = am[1];
-              }
-            } else if (line.startsWith("#EXT-X-STREAM-INF:")) {
-              const rm = line.match(/RESOLUTION=(\d+)x(\d+)/);
-              const pixels = rm ? Number(rm[1]) * Number(rm[2]) : 0;
-              const nextLine = (lines[i + 1] || "").trim();
-              const vm = nextLine.match(/tracks-(v\d+)\//);
-              if (vm && pixels >= bestPixels) {
-                bestPixels = pixels;
-                bestVideo = vm[1];
-              }
-            }
-          }
-          if (bestVideo) {
-            trackPrefix = `tracks-${bestVideo}${audioTrack}/`;
-          }
-        }
-      } catch {
-      }
-      const hlsUrl = `https://${edge}/${streamName}_v1/${trackPrefix}mono.m3u8?token=${encTok}`;
-      return {
-        url: hlsUrl,
-        headers: streamHeaders,
-        site: "camsoda",
-        username: clean,
-        roomStatus: "public"
-      };
-    }
-    return {
-      url: "",
-      site: "camsoda",
-      username: clean,
-      roomStatus: statusStr || "offline"
-    };
-  }
-  function resolveLiveStream(channelId, timeoutMs = 3600) {
-    const parsed = parseChannelId(channelId);
-    if (!parsed) return null;
-    if (parsed.site === "chaturbate") {
-      return resolveChaturbateStream(parsed.username, timeoutMs);
-    }
-    return resolveCamSodaStream(parsed.username, timeoutMs);
-  }
-  function buildLiveTabPage(body, settings) {
-    const rawFilter = String(body?.filter || "all").trim().toLowerCase();
-    const siteFilter = rawFilter === "chaturbate" ? "chaturbate" : rawFilter === "camsoda" ? "camsoda" : "all";
-    const query = String(body?.q || "").trim();
-    const limitRaw = Number(body?.limit);
-    const pageLimit = Number.isFinite(limitRaw) && limitRaw > 0 ? Math.max(1, Math.min(60, Math.trunc(limitRaw))) : 30;
-    const cursorRaw = Number(body?.cursor);
-    const offset = Number.isFinite(cursorRaw) && cursorRaw > 0 ? Math.trunc(cursorRaw) : 0;
-    const poolTarget = Math.min(120, Math.max(offset + pageLimit + 1, 80));
-    const listed = listLiveRooms(settings, {
-      site: siteFilter,
-      query,
-      limit: poolTarget,
-      timeoutMs: 3800
-    });
-    const slice = listed.rooms.slice(offset, offset + pageLimit);
-    const items = slice.map((room) => {
-      const out = {
-        id: room.id,
-        title: room.displayName || room.username,
-        badge: room.siteLabel,
-        viewers: room.viewers,
-        live: true
-      };
-      if (room.subject) out.subtitle = room.subject.slice(0, 140);
-      if (room.tags.length > 0) out.tags = room.tags.slice(0, 6);
-      if (room.thumb) out.thumb = room.thumb;
-      return out;
-    });
-    const filters = [{ key: "all", label: "All Sites" }];
-    if (settings.enableChaturbate) filters.push({ key: "chaturbate", label: "Chaturbate" });
-    if (settings.enableCamSoda) filters.push({ key: "camsoda", label: "CamSoda" });
-    const nextOffset = offset + slice.length;
-    const resp = { items, filters };
-    if (nextOffset < listed.rooms.length && slice.length === pageLimit) {
-      resp.nextCursor = String(nextOffset);
-    }
-    return resp;
-  }
-  function buildLiveTabResolve(body) {
-    const id = String(body?.id || "").trim();
-    const resolved = resolveLiveStream(id, 3600);
-    if (!resolved) {
-      return {
-        status: 404,
-        body: { error: { code: "not_found", message: "Unknown live cam room." } }
-      };
-    }
-    if (!resolved.url) {
-      return {
-        status: 404,
-        body: {
-          error: {
-            code: "offline",
-            message: `${resolved.username} is not streaming publicly (${resolved.roomStatus}).`
-          }
-        }
-      };
-    }
-    return {
-      status: 200,
-      body: {
-        url: resolved.url,
-        headers: resolved.headers,
-        mime: "application/vnd.apple.mpegurl",
-        title: `${resolved.username} \xB7 ${siteLabelFor(resolved.site)}`
-      }
-    };
+  var ADULT_CAST = "primarily adult cast";
+  var MINOR_TAGS = /* @__PURE__ */ new Set([
+    "primarily child cast",
+    "primarily teen cast",
+    "age regression",
+    "coming of age",
+    "kids",
+    "school",
+    "school club",
+    "boarding school"
+  ]);
+  var MINOR_WORDS = /\b(minors?|child(ren)?|kids?|(little|young) (girl|boy|sister|brother)s?|school ?(girl|boy)s?|((elementary|primary|grade|middle|junior high|high) ?)?school|teen(s|age|aged|agers?)?)\b|\b(1[0-7]|[1-9]) years? old\b/i;
+  function barredAnime(m) {
+    const tags = names(m?.tags).map((t) => t.trim().toLowerCase());
+    if (!tags.includes(ADULT_CAST) || tags.some((t) => MINOR_TAGS.has(t))) return true;
+    const texts = [m?.title?.romaji, m?.title?.english, m?.title?.native, m?.description, ...names(m?.synonyms), ...tags];
+    return barredText(...texts) || texts.some((t) => MINOR_WORDS.test(plain(t)));
   }
 
-  // theporndb/src/hentai.ts
+  // src/hentai.ts
   var ANILIST = "https://graphql.anilist.co";
   var PER_PAGE = 50;
   var MAX_EPISODES_PER_TITLE = 26;
@@ -694,10 +191,14 @@ var __plugin = (() => {
   function seriesTitle(m) {
     return String(m?.title?.romaji || m?.title?.english || m?.title?.native || "").trim();
   }
+  function episodeIds(m) {
+    const id = Number(m?.id) || 0;
+    return id ? Array.from({ length: episodeCount(m) }, (_, i) => `hentai_${id}-${i + 1}`) : [];
+  }
   function episodeItems(m) {
     const id = Number(m?.id) || 0;
     const title = seriesTitle(m);
-    if (!id || !title) return [];
+    if (!id || !title || barredAnime(m)) return [];
     const count = episodeCount(m);
     if (count <= 0) return [];
     const y = Number(m?.startDate?.year) || 0;
@@ -748,10 +249,10 @@ var __plugin = (() => {
         level: "video",
         playable: true,
         title: clip(itemTitle, 1e3),
-        etag: fnv(`${id}|${ep}|${m?.updatedAt || ""}|${title}|${count}|${poster}`),
+        etag: fnv(`adult-cast|${id}|${ep}|${m?.updatedAt || ""}|${title}|${count}|${poster}`),
         externalIds: { anilist: String(id) },
         fields,
-        hints: { kind: "hentai", anilistId: id, title, aliases, episode: ep, episodes: count, date, format: String(m?.format || "") }
+        hints: { kind: "hentai", adultCast: true, anilistId: id, title, aliases, episode: ep, episodes: count, date, format: String(m?.format || "") }
       };
       if (summary) item.summary = summary;
       if (y) item.year = y;
@@ -863,7 +364,7 @@ var __plugin = (() => {
     return "";
   }
 
-  // theporndb/src/plugin.ts
+  // src/plugin.ts
   var TPDB_BASE = "https://api.theporndb.net";
   var KV_RATELIMIT_UNTIL = "tpdb:ratelimit:until";
   var KV_RATELIMIT_LAST = "tpdb:ratelimit:last";
@@ -998,8 +499,6 @@ var __plugin = (() => {
     const pagesRaw = Number(raw.pagesPerSync);
     const maxPagesPerSync = Number.isFinite(pagesRaw) && pagesRaw > 0 ? Math.max(1, Math.min(250, Math.trunc(pagesRaw))) : 150;
     const cat = typeof raw.indexerCategory === "string" && raw.indexerCategory.trim() ? raw.indexerCategory.trim() : "adult";
-    const rawGender = String(raw.camGenderFilter || "f").toLowerCase();
-    const camGenderFilter = rawGender === "fc" || rawGender === "all" ? rawGender : "f";
     const legacyMainstream = boolOr(raw.mainstreamOnly, true);
     return {
       includeScenes: boolOr(raw.includeScenes, true),
@@ -1027,12 +526,7 @@ var __plugin = (() => {
       excludeStudios: stringList(raw.excludeStudios),
       excludeTags: stringList(raw.excludeTags),
       indexerCategory: cat,
-      cachedOnly: boolOr(raw.cachedOnly, false),
-      enableChaturbate: boolOr(raw.enableChaturbate, true),
-      enableCamSoda: boolOr(raw.enableCamSoda, true),
-      camGenderFilter,
-      camTopLimit: clampInt(raw.camTopLimit, 10, 100, 60),
-      camLiveTvIncludeTop: 0
+      cachedOnly: boolOr(raw.cachedOnly, false)
     };
   }
   function clampInt(v, lo, hi, def) {
@@ -1354,7 +848,7 @@ var __plugin = (() => {
     return (h >>> 0).toString(16).padStart(8, "0");
   }
   function normalizeRecord(kind, rec) {
-    if (!rec || typeof rec !== "object") return null;
+    if (!rec || typeof rec !== "object" || barredRecord(rec)) return null;
     const rawId = scalarString(rec.id || rec._id || rec.uuid);
     const title = clip2(scalarString(rec.title), 1e3);
     if (!validTpdbId(rawId) || !title) return null;
@@ -1686,13 +1180,13 @@ var __plugin = (() => {
     return out;
   }
   function inConfiguredNetworks(row, settings) {
-    const names = siteNames(row).toLowerCase();
+    const names2 = siteNames(row).toLowerCase();
     const nets = configuredNetworks(settings);
-    return nets.some((n) => names.includes(n.toLowerCase()));
+    return nets.some((n) => names2.includes(n.toLowerCase()));
   }
   function siteIdFor(name, apiKey) {
-    const cacheKey2 = "tpdb:site:" + name.toLowerCase();
-    const cached = kvGet2(cacheKey2);
+    const cacheKey = "tpdb:site:" + name.toLowerCase();
+    const cached = kvGet2(cacheKey);
     if (cached) return Number(cached) || 0;
     let id = 0;
     try {
@@ -1705,7 +1199,7 @@ var __plugin = (() => {
     } catch (err) {
       if (err && Number(err.status) === 429) throw err;
     }
-    kvPut2(cacheKey2, String(id || -1));
+    kvPut2(cacheKey, String(id || -1));
     return id;
   }
   function handleBrowse(body, settings) {
@@ -1917,13 +1411,13 @@ var __plugin = (() => {
     if (!rec || typeof rec !== "object") return null;
     const num = Number(rec._id ?? (typeof rec.id === "number" ? rec.id : NaN));
     const uuid = typeof rec.id === "string" && UUID_RE.test(rec.id) ? rec.id.toLowerCase() : typeof rec.uuid === "string" ? rec.uuid.toLowerCase() : "";
-    const names = [];
+    const names2 = [];
     for (const n of [rec.name, rec.full_name, ...extraNames]) {
       const s = scalarString(n).toLowerCase();
-      if (s && !names.includes(s)) names.push(s);
+      if (s && !names2.includes(s)) names2.push(s);
     }
     if (!(num > 0) && !uuid) return null;
-    return { num: num > 0 ? Math.trunc(num) : 0, uuid, names };
+    return { num: num > 0 ? Math.trunc(num) : 0, uuid, names: names2 };
   }
   function personMatches(p, who) {
     if (!p || typeof p !== "object") return false;
@@ -2292,45 +1786,102 @@ var __plugin = (() => {
     }
     return jsonResponse(200, item);
   }
+  function barredId(kind, row) {
+    const id = scalarString(row?.id || row?._id || row?.uuid);
+    return validTpdbId(id) && barredRecord(row) ? `${kind}_${id}` : "";
+  }
+  var PURGE_QUERIES = ["loli", "lolicon", "shota", "shotacon", "underage", "preteen", "jailbait"];
+  var PURGE_ANIME_PAGES = 100;
   function handleChanges(body, settings) {
     const rawCursor = typeof body.cursor === "string" ? body.cursor.trim() : "";
     const today = todayISO();
     if (!rawCursor) {
-      return jsonResponse(200, { upserts: [], deletes: [], nextCursor: today, complete: true });
+      return jsonResponse(200, { upserts: [], deletes: [], nextCursor: today + BARRED_RULES, complete: true });
     }
     const apiKey = getApiKey();
+    const cursorPurged = rawCursor.startsWith("{") ? decodeCursor(rawCursor, { purge: 0 }).purge < 0 : rawCursor.endsWith(BARRED_RULES);
+    const hadHentai = !cursorPurged && kvGet2(KV_HENTAI_SEEDED) !== "";
     const kinds = enabledKinds(settings).filter((k) => k === "hentai" || Boolean(apiKey));
+    if (hadHentai && !kinds.includes("hentai")) kinds.push("hentai");
     if (kinds.length === 0) {
       return jsonResponse(200, { upserts: [], deletes: [], nextCursor: rawCursor, complete: true });
     }
-    let state = { since: rawCursor.slice(0, 10), startedAt: today, k: 0, page: 1, plain: [], skipped: false };
-    if (rawCursor.startsWith("{")) state = decodeCursor(rawCursor, state);
+    let state = { since: rawCursor.slice(0, 10), startedAt: today, k: 0, page: 1, plain: [], skipped: false, purge: cursorPurged ? -1 : 0 };
+    if (rawCursor.startsWith("{")) {
+      state = decodeCursor(rawCursor, { ...state, purge: -2 });
+      if (state.purge === -2) Object.assign(state, { purge: 0, k: 0, page: 1 });
+    }
     if (!Array.isArray(state.plain)) state.plain = [];
     if (!/^\d{4}-\d{2}-\d{2}$/.test(state.since)) state.since = todayISO(-3);
     const from = new Date(Date.parse(state.since) - 864e5).toISOString().slice(0, 10);
     const upserts = [];
+    const deletes = [];
     let fetches = 0;
+    const stored = apiKey ? ["scene", "movie", "jav"] : [];
+    while (state.purge >= 0 && state.purge < PURGE_QUERIES.length * stored.length && fetches < 25) {
+      const kind = stored[state.purge % stored.length];
+      const q = PURGE_QUERIES[Math.floor(state.purge / stored.length)];
+      try {
+        const doc = tpdbGet(`/${COLLECTIONS[kind]}?q=${encodeURIComponent(q)}&page=${state.page}&per_page=${BROWSE_PER_PAGE}`, apiKey);
+        const rows = Array.isArray(doc?.data) ? doc.data : [];
+        const found = rows.map((row) => barredId(kind, row)).filter(Boolean);
+        deletes.push(...found);
+        const lastPage = extractLastPage(doc);
+        if (found.length > 0 && rows.length >= BROWSE_PER_PAGE && (lastPage === 0 || state.page < lastPage) && state.page < 40) state.page++;
+        else {
+          state.purge++;
+          state.page = 1;
+        }
+      } catch (err) {
+        if (err instanceof TpdbHttpError && err.status === 429 && fetches > 0) {
+          return jsonResponse(200, { upserts, deletes, nextCursor: encodeCursor(state), complete: false });
+        }
+        if (!(err instanceof TpdbHttpError) || err.upstreamStatus !== 422) throw err;
+        state.purge++;
+        state.page = 1;
+      }
+      fetches++;
+    }
+    const purging = state.purge >= 0;
+    if (purging && state.purge < PURGE_QUERIES.length * stored.length) {
+      return jsonResponse(200, { upserts, deletes, nextCursor: encodeCursor(state), complete: false });
+    }
     while (state.k < kinds.length && fetches < 25) {
       const kind = kinds[state.k];
       if (kind === "hentai") {
         const seedSig = `${settings.hentaiOrder}:${settings.hentaiTitles}`;
-        if (kvGet2(KV_HENTAI_SEEDED) !== seedSig) {
-          const maxPages = Math.max(1, Math.ceil(settings.hentaiTitles / 50));
-          const res = browsePage(state.page, settings.hentaiOrder);
+        if (purging || kvGet2(KV_HENTAI_SEEDED) !== seedSig) {
+          const listed = settings.includeHentai ? Math.max(1, Math.ceil(settings.hentaiTitles / 50)) : 0;
+          const maxPages = purging ? Math.max(listed, PURGE_ANIME_PAGES) : listed;
+          let res;
+          try {
+            res = browsePage(state.page, settings.hentaiOrder);
+          } catch (err) {
+            if (err instanceof AniListError && err.status === 429 && fetches > 0) break;
+            throw err;
+          }
           fetches++;
-          for (const m of res.media) upserts.push(...episodeItems(m));
+          for (const m of res.media) {
+            const items = episodeItems(m);
+            if (items.length === 0) deletes.push(...episodeIds(m));
+            else if (state.page <= listed) upserts.push(...items);
+          }
           if (!res.hasNext || state.page >= maxPages || res.media.length === 0) {
-            kvPut2(KV_HENTAI_SEEDED, seedSig);
+            if (settings.includeHentai) kvPut2(KV_HENTAI_SEEDED, seedSig);
             state.k++;
             state.page = 1;
           } else {
             state.page++;
           }
-          if (upserts.length >= 400) break;
+          if (upserts.length + deletes.length >= 400) break;
           continue;
         }
         const since = Math.floor(Date.parse(from + "T00:00:00Z") / 1e3);
-        for (const m of recentlyUpdated(since)) upserts.push(...episodeItems(m));
+        for (const m of recentlyUpdated(since)) {
+          const items = episodeItems(m);
+          if (items.length === 0) deletes.push(...episodeIds(m));
+          else upserts.push(...items);
+        }
         fetches++;
         state.k++;
         state.page = 1;
@@ -2346,8 +1897,8 @@ var __plugin = (() => {
         );
       } catch (err) {
         fetches++;
-        if (err instanceof TpdbHttpError && err.status === 429 && (upserts.length > 0 || fetches > 1)) {
-          return jsonResponse(200, { upserts, deletes: [], nextCursor: encodeCursor(state), complete: false });
+        if (err instanceof TpdbHttpError && err.status === 429 && (upserts.length > 0 || deletes.length > 0 || fetches > 1)) {
+          return jsonResponse(200, { upserts, deletes, nextCursor: encodeCursor(state), complete: false });
         }
         if (!(err instanceof TpdbHttpError) || err.upstreamStatus !== 422) throw err;
         if (dated) {
@@ -2371,6 +1922,11 @@ var __plugin = (() => {
         const d = typeof row?.date === "string" ? row.date.slice(0, 10) : "";
         if (d && (!pageOldest || d < pageOldest)) pageOldest = d;
         if (!dated && d && d < from) continue;
+        const barred = barredId(kind, row);
+        if (barred) {
+          deletes.push(barred);
+          continue;
+        }
         if (!settings.includeAllStudiosRecent && !inConfiguredNetworks(row, settings)) continue;
         if (!keepRecord(kind, row, settings)) continue;
         const item = normalizeRecord(kind, row);
@@ -2388,10 +1944,10 @@ var __plugin = (() => {
     const finished = state.k >= kinds.length;
     return jsonResponse(200, {
       upserts,
-      deletes: [],
+      deletes,
       // A pass that had to skip a kind keeps its start day, so the next
       // pass reads those days again instead of losing them.
-      nextCursor: finished ? state.skipped ? state.since : state.startedAt : encodeCursor(state),
+      nextCursor: finished ? (state.skipped ? state.since : state.startedAt) + BARRED_RULES : encodeCursor(state),
       complete: finished
     });
   }
@@ -3036,8 +2592,13 @@ var __plugin = (() => {
     if (lower.endsWith(".mkv") || /\bmkv\b/.test(lower)) return "video/x-matroska";
     return "video/mp4";
   }
+  function barredItem(item) {
+    const anime = /^hentai[_:]/i.test(String(item?.id || "")) || item?.hints?.kind === "hentai" || item?.fields?.content_type === "hentai";
+    return barredRecord(item) || anime && item?.hints?.adultCast !== true;
+  }
   function handleMatch(body, settings) {
     const item = body.item && typeof body.item === "object" ? body.item : {};
+    if (barredItem(item)) return jsonResponse(200, { matches: [] });
     const target = targetFromItem(item);
     const supplied = Array.isArray(body.candidates) ? body.candidates : [];
     const candidates = supplied.length > 0 ? supplied : searchIndexerCandidates(target, settings);
@@ -3080,6 +2641,7 @@ var __plugin = (() => {
   }
   function handleResolve(body, settings) {
     const item = body.item && typeof body.item === "object" ? body.item : {};
+    if (barredItem(item)) return jsonResponse(200, { sources: [], ttlSec: 900 });
     const ready = loadResolved(item);
     if (ready) return jsonResponse(200, ready);
     const cut = { short: false };
@@ -3092,7 +2654,7 @@ var __plugin = (() => {
   }
   function handlePrepareJob(body, settings) {
     const item = body.item && typeof body.item === "object" ? body.item : {};
-    if (!item.id) return jsonResponse(200, { ok: true, prepared: 0 });
+    if (!item.id || barredItem(item)) return jsonResponse(200, { ok: true, prepared: 0 });
     const answer = resolveAnswer(item, settings, 0);
     storeResolved(item, answer, answer.sources.length > 0 ? 900 : 180);
     return jsonResponse(200, { ok: true, prepared: answer.sources.length });
@@ -3219,8 +2781,8 @@ var __plugin = (() => {
         if (facet === "performers") {
           const cast = Array.isArray(row?.performers) ? row.performers : [];
           const credited = cast.some((p) => {
-            const names = [p?.name, p?.parent?.name].map((n) => String(n || "").toLowerCase());
-            return names.includes(want);
+            const names2 = [p?.name, p?.parent?.name].map((n) => String(n || "").toLowerCase());
+            return names2.includes(want);
           });
           if (!credited) continue;
         }
@@ -3309,13 +2871,6 @@ var __plugin = (() => {
       }
       if (req.path === "/ether/job/prepare") {
         return handlePrepareJob(body, settings);
-      }
-      if (req.path === "/ether/v1/kinds/adult/live") {
-        return jsonResponse(200, buildLiveTabPage(body, settings));
-      }
-      if (req.path === "/ether/v1/kinds/adult/live/resolve") {
-        const resolved = buildLiveTabResolve(body);
-        return jsonResponse(resolved.status, resolved.body);
       }
       return jsonResponse(404, { error: { code: "not_found", message: "Route not found." } });
     } catch (err) {

@@ -7,6 +7,8 @@
 // Each episode becomes one playable video in the flat Adult library, typed
 // content_type "hentai". Releases are matched by series title and episode number.
 
+import { barredAnime } from "./barred";
+
 declare const ether: any;
 
 export interface HentaiSettings {
@@ -169,11 +171,18 @@ function seriesTitle(m: any): string {
   return String(m?.title?.romaji || m?.title?.english || m?.title?.native || "").trim();
 }
 
-// episodeItems turns one AniList title into its playable episode videos.
+// episodeIds are the ids the episodes of a title are stored under.
+export function episodeIds(m: any): string[] {
+  const id = Number(m?.id) || 0;
+  return id ? Array.from({ length: episodeCount(m) }, (_, i) => `hentai_${id}-${i + 1}`) : [];
+}
+
+// episodeItems turns one AniList title into its playable episode videos. A
+// title that must not be listed has none.
 export function episodeItems(m: any): Record<string, any>[] {
   const id = Number(m?.id) || 0;
   const title = seriesTitle(m);
-  if (!id || !title) return [];
+  if (!id || !title || barredAnime(m)) return [];
   const count = episodeCount(m);
   if (count <= 0) return [];
 
@@ -231,10 +240,10 @@ export function episodeItems(m: any): Record<string, any>[] {
       level: "video",
       playable: true,
       title: clip(itemTitle, 1000),
-      etag: fnv(`${id}|${ep}|${m?.updatedAt || ""}|${title}|${count}|${poster}`),
+      etag: fnv(`adult-cast|${id}|${ep}|${m?.updatedAt || ""}|${title}|${count}|${poster}`),
       externalIds: { anilist: String(id) },
       fields,
-      hints: { kind: "hentai", anilistId: id, title, aliases, episode: ep, episodes: count, date, format: String(m?.format || "") },
+      hints: { kind: "hentai", adultCast: true, anilistId: id, title, aliases, episode: ep, episodes: count, date, format: String(m?.format || "") },
     };
     if (summary) item.summary = summary;
     if (y) item.year = y;

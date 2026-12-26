@@ -8,16 +8,12 @@
 
 declare const ether: any;
 
-import {
-  CamGenderFilter,
-  LiveCamSettings,
-  buildLiveTabPage,
-  buildLiveTabResolve,
-} from "./livecams";
+import { BARRED_RULES, barredRecord } from "./barred";
 import {
   AniListError,
   HentaiSettings,
   browsePage as hentaiBrowsePage,
+  episodeIds as hentaiEpisodeIds,
   episodeItems as hentaiEpisodeItems,
   hentaiQueries,
   lookup as hentaiLookup,
@@ -38,7 +34,7 @@ interface PluginRequest {
   settings?: Record<string, unknown>;
 }
 
-interface PluginSettings extends LiveCamSettings, HentaiSettings {
+interface PluginSettings extends HentaiSettings {
   includeScenes: boolean;
   includeMovies: boolean;
   includeJav: boolean;
@@ -247,9 +243,6 @@ function getSettings(req?: PluginRequest): PluginSettings {
   const cat = typeof raw.indexerCategory === "string" && raw.indexerCategory.trim()
     ? raw.indexerCategory.trim()
     : "adult";
-  const rawGender = String(raw.camGenderFilter || "f").toLowerCase();
-  const camGenderFilter: CamGenderFilter =
-    rawGender === "fc" || rawGender === "all" ? rawGender : "f";
   const legacyMainstream = boolOr(raw.mainstreamOnly, true);
   return {
     includeScenes: boolOr(raw.includeScenes, true),
@@ -278,11 +271,6 @@ function getSettings(req?: PluginRequest): PluginSettings {
     excludeTags: stringList(raw.excludeTags),
     indexerCategory: cat,
     cachedOnly: boolOr(raw.cachedOnly, false),
-    enableChaturbate: boolOr(raw.enableChaturbate, true),
-    enableCamSoda: boolOr(raw.enableCamSoda, true),
-    camGenderFilter,
-    camTopLimit: clampInt(raw.camTopLimit, 10, 100, 60),
-    camLiveTvIncludeTop: 0,
   };
 }
 
@@ -638,7 +626,7 @@ function fnv1aHex(input: string): string {
 }
 
 function normalizeRecord(kind: ContentKind, rec: Record<string, any>): Record<string, any> | null {
-  if (!rec || typeof rec !== "object") return null;
+  if (!rec || typeof rec !== "object" || barredRecord(rec)) return null;
   const rawId = scalarString(rec.id || rec._id || rec.uuid);
   const title = clip(scalarString(rec.title), 1000);
   if (!validTpdbId(rawId) || !title) return null;
@@ -1704,27 +1692,77 @@ function handleDetail(rawId: string) {
   return jsonResponse(200, item);
 }
 
+// barredId is the stored id of a ThePornDB record that must not be listed, or "".
+function barredId(kind: ContentKind, row: any): string {
+  const id = scalarString(row?.id || row?._id || row?.uuid);
+  return validTpdbId(id) && barredRecord(row) ? `${kind}_${id}` : "";
+}
+
+// What ThePornDB is searched for once per version of the rules, to remove
+// titles an earlier version of this plugin stored.
+const PURGE_QUERIES = ["loli", "lolicon", "shota", "shotacon", "underage", "preteen", "jailbait"];
+const PURGE_ANIME_PAGES = 100;
+
 function handleChanges(body: Record<string, any>, settings: PluginSettings) {
   const rawCursor = typeof body.cursor === "string" ? body.cursor.trim() : "";
   const today = todayISO();
   if (!rawCursor) {
-    return jsonResponse(200, { upserts: [], deletes: [], nextCursor: today, complete: true });
+    return jsonResponse(200, { upserts: [], deletes: [], nextCursor: today + BARRED_RULES, complete: true });
   }
   const apiKey = getApiKey();
+  // Ether keeps the cursor only once it has stored a whole pass, so the
+  // removal is repeated until it went through.
+  const cursorPurged = rawCursor.startsWith("{") ? decodeCursor(rawCursor, { purge: 0 }).purge < 0 : rawCursor.endsWith(BARRED_RULES);
+  const hadHentai = !cursorPurged && kvGet(KV_HENTAI_SEEDED) !== "";
   const kinds = enabledKinds(settings).filter((k) => k === "hentai" || Boolean(apiKey));
+  if (hadHentai && !kinds.includes("hentai")) kinds.push("hentai");
   if (kinds.length === 0) {
     return jsonResponse(200, { upserts: [], deletes: [], nextCursor: rawCursor, complete: true });
   }
   // Cursor: the day of the last finished pass. Re-read one day back so
   // scenes TPDB adds a little after their release date are still picked up.
-  let state = { since: rawCursor.slice(0, 10), startedAt: today, k: 0, page: 1, plain: [] as string[], skipped: false };
-  if (rawCursor.startsWith("{")) state = decodeCursor(rawCursor, state);
+  let state = { since: rawCursor.slice(0, 10), startedAt: today, k: 0, page: 1, plain: [] as string[], skipped: false, purge: cursorPurged ? -1 : 0 };
+  if (rawCursor.startsWith("{")) {
+    state = decodeCursor(rawCursor, { ...state, purge: -2 });
+    // A cursor from before these rules starts with the removal.
+    if (state.purge === -2) Object.assign(state, { purge: 0, k: 0, page: 1 });
+  }
   if (!Array.isArray(state.plain)) state.plain = [];
   if (!/^\d{4}-\d{2}-\d{2}$/.test(state.since)) state.since = todayISO(-3);
   const from = new Date(Date.parse(state.since) - 86_400_000).toISOString().slice(0, 10);
 
   const upserts: Record<string, any>[] = [];
+  const deletes: string[] = [];
   let fetches = 0;
+  const stored = apiKey ? (["scene", "movie", "jav"] as ContentKind[]) : [];
+  while (state.purge >= 0 && state.purge < PURGE_QUERIES.length * stored.length && fetches < 25) {
+    const kind = stored[state.purge % stored.length];
+    const q = PURGE_QUERIES[Math.floor(state.purge / stored.length)];
+    try {
+      const doc = tpdbGet(`/${COLLECTIONS[kind]}?q=${encodeURIComponent(q)}&page=${state.page}&per_page=${BROWSE_PER_PAGE}`, apiKey);
+      const rows = Array.isArray(doc?.data) ? doc.data : [];
+      const found = rows.map((row: any) => barredId(kind, row)).filter(Boolean);
+      deletes.push(...found);
+      const lastPage = extractLastPage(doc);
+      if (found.length > 0 && rows.length >= BROWSE_PER_PAGE && (lastPage === 0 || state.page < lastPage) && state.page < 40) state.page++;
+      else {
+        state.purge++;
+        state.page = 1;
+      }
+    } catch (err) {
+      if (err instanceof TpdbHttpError && err.status === 429 && fetches > 0) {
+        return jsonResponse(200, { upserts, deletes, nextCursor: encodeCursor(state), complete: false });
+      }
+      if (!(err instanceof TpdbHttpError) || err.upstreamStatus !== 422) throw err;
+      state.purge++;
+      state.page = 1;
+    }
+    fetches++;
+  }
+  const purging = state.purge >= 0;
+  if (purging && state.purge < PURGE_QUERIES.length * stored.length) {
+    return jsonResponse(200, { upserts, deletes, nextCursor: encodeCursor(state), complete: false });
+  }
   while (state.k < kinds.length && fetches < 25) {
     const kind = kinds[state.k];
     if (kind === "hentai") {
@@ -1733,23 +1771,39 @@ function handleChanges(body: Record<string, any>, settings: PluginSettings) {
       // re-walk of ThePornDB. Later refreshes cost one request: the titles
       // AniList changed since the day before the last pass.
       const seedSig = `${settings.hentaiOrder}:${settings.hentaiTitles}`;
-      if (kvGet(KV_HENTAI_SEEDED) !== seedSig) {
-        const maxPages = Math.max(1, Math.ceil(settings.hentaiTitles / 50));
-        const res = hentaiBrowsePage(state.page, settings.hentaiOrder);
+      if (purging || kvGet(KV_HENTAI_SEEDED) !== seedSig) {
+        const listed = settings.includeHentai ? Math.max(1, Math.ceil(settings.hentaiTitles / 50)) : 0;
+        const maxPages = purging ? Math.max(listed, PURGE_ANIME_PAGES) : listed;
+        let res: ReturnType<typeof hentaiBrowsePage>;
+        try {
+          res = hentaiBrowsePage(state.page, settings.hentaiOrder);
+        } catch (err) {
+          // Slowed down part-way: keep what this call read and go on from here.
+          if (err instanceof AniListError && err.status === 429 && fetches > 0) break;
+          throw err;
+        }
         fetches++;
-        for (const m of res.media) upserts.push(...hentaiEpisodeItems(m));
+        for (const m of res.media) {
+          const items = hentaiEpisodeItems(m);
+          if (items.length === 0) deletes.push(...hentaiEpisodeIds(m));
+          else if (state.page <= listed) upserts.push(...items);
+        }
         if (!res.hasNext || state.page >= maxPages || res.media.length === 0) {
-          kvPut(KV_HENTAI_SEEDED, seedSig);
+          if (settings.includeHentai) kvPut(KV_HENTAI_SEEDED, seedSig);
           state.k++;
           state.page = 1;
         } else {
           state.page++;
         }
-        if (upserts.length >= 400) break;
+        if (upserts.length + deletes.length >= 400) break;
         continue;
       }
       const since = Math.floor(Date.parse(from + "T00:00:00Z") / 1000);
-      for (const m of hentaiRecentlyUpdated(since)) upserts.push(...hentaiEpisodeItems(m));
+      for (const m of hentaiRecentlyUpdated(since)) {
+        const items = hentaiEpisodeItems(m);
+        if (items.length === 0) deletes.push(...hentaiEpisodeIds(m));
+        else upserts.push(...items);
+      }
       fetches++;
       state.k++;
       state.page = 1;
@@ -1772,8 +1826,8 @@ function handleChanges(body: Record<string, any>, settings: PluginSettings) {
       // pass again from page 1 (which re-spent the limit and never got past
       // the first pages). With nothing read yet, the 429 stands and Ether
       // backs off as before.
-      if (err instanceof TpdbHttpError && err.status === 429 && (upserts.length > 0 || fetches > 1)) {
-        return jsonResponse(200, { upserts, deletes: [], nextCursor: encodeCursor(state), complete: false });
+      if (err instanceof TpdbHttpError && err.status === 429 && (upserts.length > 0 || deletes.length > 0 || fetches > 1)) {
+        return jsonResponse(200, { upserts, deletes, nextCursor: encodeCursor(state), complete: false });
       }
       if (!(err instanceof TpdbHttpError) || err.upstreamStatus !== 422) throw err;
       if (dated) {
@@ -1800,6 +1854,11 @@ function handleChanges(body: Record<string, any>, settings: PluginSettings) {
       const d = typeof row?.date === "string" ? row.date.slice(0, 10) : "";
       if (d && (!pageOldest || d < pageOldest)) pageOldest = d;
       if (!dated && d && d < from) continue;
+      const barred = barredId(kind, row);
+      if (barred) {
+        deletes.push(barred);
+        continue;
+      }
       if (!settings.includeAllStudiosRecent && !inConfiguredNetworks(row, settings)) continue;
       if (!keepRecord(kind, row, settings)) continue;
       const item = normalizeRecord(kind, row);
@@ -1818,10 +1877,10 @@ function handleChanges(body: Record<string, any>, settings: PluginSettings) {
   const finished = state.k >= kinds.length;
   return jsonResponse(200, {
     upserts,
-    deletes: [],
+    deletes,
     // A pass that had to skip a kind keeps its start day, so the next
     // pass reads those days again instead of losing them.
-    nextCursor: finished ? (state.skipped ? state.since : state.startedAt) : encodeCursor(state),
+    nextCursor: finished ? (state.skipped ? state.since : state.startedAt) + BARRED_RULES : encodeCursor(state),
     complete: finished,
   });
 }
@@ -2597,8 +2656,16 @@ function mimeForTitle(title: string): string {
   return "video/mp4";
 }
 
+// barredItem checks a title Ether has stored, before anything is searched or
+// played for it. Titles from AniList carry a mark since the rules exist.
+function barredItem(item: Record<string, any>): boolean {
+  const anime = /^hentai[_:]/i.test(String(item?.id || "")) || item?.hints?.kind === "hentai" || item?.fields?.content_type === "hentai";
+  return barredRecord(item) || (anime && item?.hints?.adultCast !== true);
+}
+
 function handleMatch(body: Record<string, any>, settings: PluginSettings) {
   const item = body.item && typeof body.item === "object" ? body.item : {};
+  if (barredItem(item)) return jsonResponse(200, { matches: [] });
   const target = targetFromItem(item);
   const supplied: SourceCandidate[] = Array.isArray(body.candidates) ? body.candidates : [];
   const candidates = supplied.length > 0 ? supplied : searchIndexerCandidates(target, settings);
@@ -2655,6 +2722,7 @@ function storeResolved(item: Record<string, any>, value: unknown, ttlSec: number
 // asks again; the job's answer is then served from KV.
 function handleResolve(body: Record<string, any>, settings: PluginSettings) {
   const item = body.item && typeof body.item === "object" ? body.item : {};
+  if (barredItem(item)) return jsonResponse(200, { sources: [], ttlSec: 900 });
   const ready = loadResolved(item);
   if (ready) return jsonResponse(200, ready);
   const cut = { short: false };
@@ -2668,7 +2736,7 @@ function handleResolve(body: Record<string, any>, settings: PluginSettings) {
 
 function handlePrepareJob(body: Record<string, any>, settings: PluginSettings) {
   const item = body.item && typeof body.item === "object" ? body.item : {};
-  if (!item.id) return jsonResponse(200, { ok: true, prepared: 0 });
+  if (!item.id || barredItem(item)) return jsonResponse(200, { ok: true, prepared: 0 });
   const answer = resolveAnswer(item, settings, 0);
   storeResolved(item, answer, answer.sources.length > 0 ? 900 : 180);
   return jsonResponse(200, { ok: true, prepared: answer.sources.length });
@@ -2918,13 +2986,6 @@ export function handle(req: PluginRequest) {
     }
     if (req.path === "/ether/job/prepare") {
       return handlePrepareJob(body, settings);
-    }
-    if (req.path === "/ether/v1/kinds/adult/live") {
-      return jsonResponse(200, buildLiveTabPage(body, settings));
-    }
-    if (req.path === "/ether/v1/kinds/adult/live/resolve") {
-      const resolved = buildLiveTabResolve(body);
-      return jsonResponse(resolved.status, resolved.body);
     }
 
     return jsonResponse(404, { error: { code: "not_found", message: "Route not found." } });

@@ -54,7 +54,7 @@ jobs:
       fail-fast: false
       matrix:
         # The oldest Ether the plugin says it supports (minEther in the catalogue entry), and the newest.
-        ether: [v0.3.29, main]
+        ether: [v0.4.2-beta.7, main]
     env:
       ETHER_REF: ${{ matrix.ether }}
     steps:
@@ -88,6 +88,19 @@ jobs:
         run: |
           cp -r theporndb "$RUNNER_TEMP/theporndb"
           ether plugin check "$RUNNER_TEMP/theporndb"
+      - name: Package
+        if: matrix.ether == 'main'
+        run: |
+          v=$(jq -r .version theporndb/manifest.json)
+          ether plugin pack -o "$RUNNER_TEMP/community.theporndb.adult-$v.etherpkg" "$RUNNER_TEMP/theporndb"
+          ether plugin publish --url "https://github.com/EsmailELBoBDev2/ether-community-plugins/releases/download/community.theporndb.adult-v$v/community.theporndb.adult-$v.etherpkg" "$RUNNER_TEMP/theporndb" > "$RUNNER_TEMP/community.theporndb.adult.yaml"
+      - uses: actions/upload-artifact@v4
+        if: matrix.ether == 'main'
+        with:
+          name: theporndb-package
+          path: |
+            ${{ runner.temp }}/*.etherpkg
+            ${{ runner.temp }}/community.theporndb.adult.yaml
 
   seasonal-themes:
     runs-on: ubuntu-latest

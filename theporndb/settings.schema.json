@@ -281,64 +281,6 @@
           "default": false
         }
       ]
-    },
-    {
-      "id": "livecams",
-      "title": "$t:group_livecams",
-      "description": "$t:group_livecams_desc",
-      "fields": [
-        {
-          "key": "enableChaturbate",
-          "kind": "bool",
-          "type": "boolean",
-          "label": "$t:cam_enable_chaturbate",
-          "hint": "$t:cam_enable_chaturbate_hint",
-          "help": "$t:cam_enable_chaturbate_hint",
-          "default": true
-        },
-        {
-          "key": "enableCamSoda",
-          "kind": "bool",
-          "type": "boolean",
-          "label": "$t:cam_enable_camsoda",
-          "hint": "$t:cam_enable_camsoda_hint",
-          "help": "$t:cam_enable_camsoda_hint",
-          "default": true
-        },
-        {
-          "key": "camGenderFilter",
-          "kind": "select",
-          "label": "$t:cam_gender_filter",
-          "hint": "$t:cam_gender_filter_hint",
-          "help": "$t:cam_gender_filter_hint",
-          "default": "f",
-          "options": [
-            {
-              "value": "f",
-              "label": "Female"
-            },
-            {
-              "value": "fc",
-              "label": "Female and couples"
-            },
-            {
-              "value": "all",
-              "label": "All categories"
-            }
-          ]
-        },
-        {
-          "key": "camTopLimit",
-          "kind": "number",
-          "type": "integer",
-          "label": "$t:cam_top_limit",
-          "hint": "$t:cam_top_limit_hint",
-          "help": "$t:cam_top_limit_hint",
-          "default": 60,
-          "min": 10,
-          "max": 100
-        }
-      ]
     }
   ]
 }

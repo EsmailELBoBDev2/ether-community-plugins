@@ -25,7 +25,7 @@ function host(records = {}, settings = {}, lists = null) {
           urls.push("anilist " + req.body);
           const { variables } = JSON.parse(req.body);
           if (variables.id === 101 || (req.body.includes("idMal") && variables.id === 5)) {
-            const media = { id: 101, isAdult: true, title: { romaji: "Some Show" }, episodes: 2, startDate: { year: 2020 } };
+            const media = { id: 101, isAdult: true, title: { romaji: "Some Show" }, episodes: 2, startDate: { year: 2020 }, tags: [{ name: "Primarily Adult Cast", rank: 80 }] };
             return { status: 200, headers: {}, body: JSON.stringify({ data: { Media: media } }) };
           }
           return { status: 200, headers: {}, body: JSON.stringify({ data: { Media: null, Page: { media: [] } } }) };
