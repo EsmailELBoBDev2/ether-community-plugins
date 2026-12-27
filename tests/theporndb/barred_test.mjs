@@ -167,7 +167,7 @@ for (const [name, settings] of [["on", {}], ["turned off since", { includeHentai
       assert.deepEqual([...new Set(deletes)].filter((id) => !NAMED.includes(id)).sort(), BARRED);
       assert.ok(NAMED.length > 0 && NAMED.every((id) => deletes.includes(id)));
       assert.deepEqual(ids(upserts), name === "on" ? KEPT : ["scene_ok"]);
-      assert.match(cursor, /^\d{4}-\d\d-\d\d\|b3$/);
+      assert.match(cursor, /^\d{4}-\d\d-\d\d\|b4$/);
       // Later passes no longer search for them, but still drop what they meet.
       Date.now = () => real() + 3600_000;
       const fetch = globalThis.ether.http.fetch;

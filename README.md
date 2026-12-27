@@ -6,7 +6,7 @@ Content plugins for [Ether](https://github.com/braedonsaunders/ether). Each fold
 | --- | --- | --- | --- |
 | `sports-replays/` | `community.sports-replays` | 0.3.0 | A Sports Replays library: replays of finished events, as leagues, seasons and events. Schedules come from the sportarr.net public metadata service, or from TheSportsDB with the owner's API key. For live games use Ether's built-in Sports plugin. |
 | `seasonal-themes/` | `community.october.halloween` | 2.0.0 | Holiday and birthday decorations on the console, the viewer portal and Jellyfin Web, a daily greeting, and a movie and a TV collection per occasion. Formerly October After Dark. Needs the seasons hook proposed upstream. |
-| `theporndb/` | `community.theporndb.adult` | 1.18.9 | An Adult library from ThePornDB (scenes, movies, JAV) and optional hentai from AniList. Needs the owner's own ThePornDB token. |
+| `theporndb/` | `community.theporndb.adult` | 1.18.10 | An Adult library from ThePornDB (scenes, movies, JAV) and optional hentai from AniList. Needs the owner's own ThePornDB token. |
 | `dbz-recut/` | `community.dbzrecut` | 0.1.2 | Team Kienzan's Dragon Ball Z Recut (the manga-accurate fan edit) as a library of arcs and episodes, played through the owner's indexers. |
 | `books/` | `ether.books` | 1.1.3 | Books, Audiobooks and Comics & Manga libraries. Not in the marketplace, see below. |
 | `music/` | `ether.music` | 0.1.16 | A Music library. Not in the marketplace, see below. |
@@ -33,6 +33,7 @@ The Books changes (1.0.6 – 1.0.11) were made in `books/dist/plugin.js`, the bu
 ### `community.theporndb.adult`
 
 - ThePornDB, removing stored titles: if one sync would remove more than half of the library, Ether removes nothing and pauses. This can happen after an update when the library is mostly AniList titles. Open the library's settings: **Library sync** says how many titles it is about. **Remove the … missing items** carries the removal out; **Keep existing items** leaves them listed, though the plugin still refuses to open or play a title its rules bar.
+- 1.18.10: the first sync also removes 18 stored titles that 1.18.9 bars but ThePornDB's word search does not return.
 - 1.18.9: "Lolita" in a title, description or alias is barred as well, not only as a tag, unless it is the name of a performer the title credits. The first sync removes stored titles.
 - 1.18.8: the first sync also removes stored titles that ThePornDB's word search does not return, and reads further into its results.
 - 1.18.7: titles that sexualise minors are always left out, from every source, and removed if an earlier version stored them (`src/barred.ts`). AniList titles need its "Primarily Adult Cast" tag. The Live Cams tab, its settings and its three addresses are gone.
